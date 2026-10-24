@@ -24,14 +24,16 @@ def build_hnsw(base, M=32, ef_construction=200):
     return index
 
 
-def prefilter_search(base, queries, mask, k):
+def prefilter_search(base, queries, mask, k, ids=None):
     """Exact search over only the matching vectors (always recall 1.0).
 
     The matching ids come from the filter (as an attribute index would provide them);
-    each query then gathers those vectors and scans them. FAISS's IndexFlat + IDSelector
-    is not used here because it still walks all n ids, hiding the benefit of a small filter.
+    pass them as `ids` to keep that lookup out of the timing. Each query then gathers those
+    vectors and scans them. FAISS's IndexFlat + IDSelector is not used here because it
+    still walks all n ids, hiding the benefit of a small filter.
     """
-    ids = np.flatnonzero(mask)
+    if ids is None:
+        ids = np.flatnonzero(mask)
     out = np.full((len(queries), k), -1, dtype=np.int64)
     kk = min(k, len(ids))
     for i, q in enumerate(queries):
@@ -54,13 +56,14 @@ def hnsw_postfilter_search(index, queries, mask, k, k_prime):
     return out, ndis
 
 
-def hnsw_infilter_search(index, queries, mask, k, ef_search):
+def hnsw_infilter_search(index, queries, mask, k, ef_search, sel=None):
     """HNSW search with a FAISS IDSelector.
 
     Note: FAISS still traverses the graph exactly as without a filter (same nodes, same
     distance computations); the selector only keeps non-matching ids out of the results.
+    Pass a prebuilt `sel` to keep building the bitmap out of the timing.
     """
-    params = faiss.SearchParametersHNSW(sel=bitmap_selector(mask), efSearch=ef_search)
+    params = faiss.SearchParametersHNSW(sel=sel or bitmap_selector(mask), efSearch=ef_search)
     faiss.cvar.hnsw_stats.reset()
     _, ids = index.search(queries, k, params=params)
     return ids, faiss.cvar.hnsw_stats.ndis

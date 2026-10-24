@@ -54,12 +54,14 @@ python -m venv .venv
 pip install -r requirements.txt
 python scripts/download_sift1m.py     # ~168 MB, saved to datasets/sift/
 pytest                                # sanity checks
-python -m experiments.smoke_test      # Step 1 experiment, ~10 min
+python -m experiments.smoke_test      # random filters, ~10 min
+python -m experiments.correlation_test  # near / random / far filters, ~15 min
 ```
 
-The smoke test compares pre-filter, HNSW post-filter and HNSW in-filter on SIFT1M under
-random filters at 50%, 10%, 1%, 0.1% and 0.01% selectivity. Results and plots go to
-`results/smoke/`. The first run builds and caches an HNSW index in `indexes/`.
+Both experiments compare pre-filter, HNSW post-filter and HNSW in-filter on SIFT1M at 50%, 10%,
+1%, 0.1% and 0.01% selectivity. `smoke_test` uses random filters. `correlation_test` keeps the
+number of matches the same but places them near the query, at random, or far from it. Results
+and plots go to `results/`. The first run builds and caches an HNSW index in `indexes/`.
 
 ## Planned tech stack
 

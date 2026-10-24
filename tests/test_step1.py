@@ -41,3 +41,30 @@ def test_sift1m_loader_and_unfiltered_ground_truth():
     # With an all-true filter, our ground truth must match the official one.
     ours = filtered_ground_truth(base, queries[:100], np.ones(len(base), bool), 10)
     assert recall_at_k(ours, gt[:100], 10) > 0.99
+
+
+@pytest.fixture(scope="module")
+def region_labels():
+    from data.attributes import RegionLabels
+    rng = np.random.default_rng(3)
+    base = rng.random((20_000, 16), dtype=np.float32)
+    return base, RegionLabels(base, n_regions=50, seed=0)
+
+
+@pytest.mark.parametrize("mode", ["random", "near", "far"])
+@pytest.mark.parametrize("s", [0.5, 0.1, 0.01, 0.001])
+def test_correlated_filters_hit_exact_selectivity(region_labels, mode, s):
+    from data.attributes import filter_ids
+    base, labels = region_labels
+    ids = filter_ids(labels, base[0], s, mode)
+    assert len(ids) == round(len(base) * s)
+    assert len(np.unique(ids)) == len(ids)
+
+
+def test_near_matches_are_closer_than_far_matches(region_labels):
+    from data.attributes import filter_ids
+    base, labels = region_labels
+    q = base[123]
+    dist = lambda ids: ((base[ids] - q) ** 2).sum(axis=1).mean()
+    near, rand, far = (filter_ids(labels, q, 0.05, m) for m in ("near", "random", "far"))
+    assert dist(near) < dist(rand) < dist(far)
