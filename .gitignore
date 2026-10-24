@@ -1,0 +1,36 @@
+# Course handout (not ours to redistribute)
+*.pdf
+
+# Datasets and generated artifacts
+datasets/
+*.fvecs
+*.bvecs
+*.ivecs
+*.fbin
+*.u8bin
+*.npy
+*.npz
+*.h5
+*.hdf5
+results/
+indexes/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# C++ build
+build/
+*.so
+*.pyd
+*.o
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
