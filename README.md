@@ -44,6 +44,23 @@ No single strategy is best for every query.
 - **Metrics:** Recall@10, latency (p50/p99), QPS, number of distance computations, index size,
   memory, build time
 
+## Getting started
+
+Requires Python 3.10+.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate        # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+python scripts/download_sift1m.py     # ~168 MB, saved to datasets/sift/
+pytest                                # sanity checks
+python -m experiments.smoke_test      # Step 1 experiment, ~10 min
+```
+
+The smoke test compares pre-filter, HNSW post-filter and HNSW in-filter on SIFT1M under
+random filters at 50%, 10%, 1%, 0.1% and 0.01% selectivity. Results and plots go to
+`results/smoke/`. The first run builds and caches an HNSW index in `indexes/`.
+
 ## Planned tech stack
 
 Python, NumPy, FAISS, hnswlib, plus C++ (pybind11) or Numba for our index. Docker for reproducibility.
