@@ -58,7 +58,6 @@ baselines/   wrappers for FAISS / hnswlib / ACORN
 bench/       benchmark runner
 plots/       scripts that produce the report figures
 scripts/     download data and reproduce experiments
-docs/        project plan and notes
 ```
 
 ## Milestones
