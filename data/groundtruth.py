@@ -15,5 +15,5 @@ def filtered_ground_truth(base, queries, mask, k):
 
 def recall_at_k(found, truth, k):
     """Mean fraction of the true top-k found. Missing results (id -1) count as misses."""
-    hits = sum(len(np.intersect1d(f[:k][f[:k] >= 0], t[:k])) for f, t in zip(found, truth))
+    hits = sum(len(np.intersect1d(f[:k][f[:k] >= 0], t[:k])) for f, t in zip(found, truth, strict=True))
     return hits / (len(truth) * k)

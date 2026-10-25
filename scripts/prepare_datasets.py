@@ -13,7 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from data import dataset as dsmod  # noqa: E402
 from data.sources import BUILDERS  # noqa: E402
-from data.workloads import add_generated_attributes, build_generated_workloads, build_workload  # noqa: E402
+from data.workloads import (  # noqa: E402
+    add_generated_attributes,
+    build_generated_workloads,
+    build_workload,
+)
 
 
 def prepare(name):

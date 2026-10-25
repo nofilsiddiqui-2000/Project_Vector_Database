@@ -220,19 +220,22 @@ def build_yt8m(max_base=1_000_000, seed=0):
     base_vecs, base_labels = load("train", max_base)
     q_vecs, q_labels = load("validate", 100_000)
     n_classes = 3862
-    indptr = np.concatenate([[0], np.cumsum([len(l) for l in base_labels])]).astype(np.int64)
-    indices = np.concatenate([np.asarray(l, dtype=np.int32) for l in base_labels])
+    indptr = np.concatenate([[0], np.cumsum([len(lab) for lab in base_labels])]).astype(np.int64)
+    indices = np.concatenate([np.asarray(lab, dtype=np.int32) for lab in base_labels])
     ds = Dataset("yt8m1m", base_vecs, q_vecs, {"classes": Categorical(indptr, indices, n_classes)},
                  meta={"family": "YouTube-8M", "source": "video-level mean_rgb, sorted train shards (us mirror)",
                        "metric": "L2", "query_source": "validate shards"})
 
     rng = np.random.default_rng(seed)
     bounds, posting_ids = ds.attrs["classes"].postings()
-    members = lambda c: posting_ids[bounds[c]:bounds[c + 1]]
+
+    def members(c):
+        return posting_ids[bounds[c]:bounds[c + 1]]
+
     min_matches = 10   # labels / label pairs too rare in the subset are skipped
     one, one_ids, two, two_ids = [], [], [], []
     for qi, labels in enumerate(q_labels):
-        labels = [l for l in labels if len(members(l)) >= min_matches]
+        labels = [lab for lab in labels if len(members(lab)) >= min_matches]
         if labels and len(one) < N_QUERIES:
             one.append([{"attr": "classes", "op": "any", "values": [int(rng.choice(labels))]}])
             one_ids.append(qi)

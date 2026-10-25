@@ -135,6 +135,7 @@ def test_prepared_dataset(name):
 def test_tfrecord_reader(tmp_path):
     """Hand-built tf.train.Example records must decode to the original values."""
     import struct
+
     from data.sources import read_tfrecord
 
     def varint(x):

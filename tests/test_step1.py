@@ -23,7 +23,7 @@ def test_ground_truth_matches_numpy_brute_force():
     mask = random_filter_mask(len(base), 0.05, seed=1)
     gt = filtered_ground_truth(base, queries, mask, 10)
     ids = np.flatnonzero(mask)
-    for q, row in zip(queries, gt):
+    for q, row in zip(queries, gt, strict=True):
         d = ((base[ids] - q) ** 2).sum(axis=1)
         assert set(row) == set(ids[np.argsort(d)[:10]])
         assert mask[row].all()
@@ -65,6 +65,9 @@ def test_near_matches_are_closer_than_far_matches(region_labels):
     from data.attributes import filter_ids
     base, labels = region_labels
     q = base[123]
-    dist = lambda ids: ((base[ids] - q) ** 2).sum(axis=1).mean()
+
+    def dist(ids):
+        return ((base[ids] - q) ** 2).sum(axis=1).mean()
+
     near, rand, far = (filter_ids(labels, q, 0.05, m) for m in ("near", "random", "far"))
     assert dist(near) < dist(rand) < dist(far)

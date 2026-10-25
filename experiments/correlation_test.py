@@ -29,7 +29,13 @@ from baselines.strategies import (
 from data.attributes import RegionLabels, filter_ids
 from data.groundtruth import recall_at_k
 from data.loaders import load_sift1m
-from experiments.smoke_test import EF_SEARCHES, K, K_PRIMES, SELECTIVITIES, load_or_build_hnsw
+from experiments.smoke_test import (
+    EF_SEARCHES,
+    K_PRIMES,
+    SELECTIVITIES,
+    K,
+    load_or_build_hnsw,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "results" / "correlation"
@@ -43,7 +49,7 @@ def run_config(base, index, queries, filters, method, param):
     n = len(base)
     found = np.full((len(queries), K), -1, dtype=np.int64)
     secs = ndis = 0
-    for i, (q, ids) in enumerate(zip(queries, filters)):
+    for i, (q, ids) in enumerate(zip(queries, filters, strict=True)):
         q = q[None, :]
         # Filter lookup (mask / selector) stays outside the timed region.
         mask = np.zeros(n, dtype=bool)
@@ -83,7 +89,7 @@ def main():
     for mode in MODES:
         for s in SELECTIVITIES:
             filters = [filter_ids(labels, q, s, mode, seed=i) for i, q in enumerate(queries)]
-            gt = np.stack([ids[faiss.knn(q[None, :], base[ids], K)[1][0]] for q, ids in zip(queries, filters)])
+            gt = np.stack([ids[faiss.knn(q[None, :], base[ids], K)[1][0]] for q, ids in zip(queries, filters, strict=True)])
             print(f"\n{mode} filter, selectivity {s:.2%}")
 
             configs = [("pre-filter", None)]
@@ -142,7 +148,7 @@ def plot(df):
     # Best recall reachable, one panel per filter type.
     fig, axes = plt.subplots(1, len(MODES), figsize=(4.2 * len(MODES), 3.6), sharey=True)
     best = df.groupby(["mode", "method", "selectivity"]).recall.max().reset_index()
-    for ax, mode in zip(axes, MODES):
+    for ax, mode in zip(axes, MODES, strict=True):
         for method, color in COLORS.items():
             d = best[(best["mode"] == mode) & (best.method == method)].sort_values("selectivity")
             ax.plot(d.selectivity, d.recall, marker="o", color=color, label=method)

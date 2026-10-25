@@ -19,10 +19,9 @@ def main():
               f"{', '.join(m['attributes'])}")
     print("\nReal-label workloads (generated ones always hit their exact target):")
     for name in available():
+        n = json.loads((PREPARED / name / "manifest.json").read_text())["n"]
         for w in sorted((PREPARED / name / "workloads").glob("real_*.json")):
-            meta = json.loads(w.read_text())
             n_match = np.load(w.with_name(w.stem + ".gt.npz"))["n_match"]
-            n = json.loads((PREPARED / name / "manifest.json").read_text())["n"]
             sel = n_match / n
             print(f"  {name:10s} {w.stem:24s} {len(n_match):5d} queries  selectivity "
                   f"min {sel.min():.4%}  median {np.median(sel):.4%}  max {sel.max():.4%}")

@@ -13,7 +13,6 @@ from pathlib import Path
 
 import faiss
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
 from baselines.strategies import (
@@ -97,7 +96,7 @@ def plot(df):
 
     # Recall vs QPS, one panel per selectivity.
     fig, axes = plt.subplots(1, len(SELECTIVITIES), figsize=(4 * len(SELECTIVITIES), 3.6), sharey=True)
-    for ax, s in zip(axes, SELECTIVITIES):
+    for ax, s in zip(axes, SELECTIVITIES, strict=True):
         for method, color in colors.items():
             d = df[(df.selectivity == s) & (df.method == method)].sort_values("qps")
             ax.plot(d.recall, d.qps, marker="o", ms=4, color=color, label=method)
