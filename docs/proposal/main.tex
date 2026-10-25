@@ -1,0 +1,78 @@
+% COEN 6317 project proposal (1 page, ACM sigconf).
+% Compile on Overleaf: upload main.tex and refs.bib, then Recompile.
+\documentclass[sigconf,nonacm]{acmart}
+\settopmatter{printfolios=false}
+
+\begin{document}
+
+\title{Where Are the Matches? Correlation-Aware Plan Selection for Filtered Vector Search}
+\subtitle{COEN 6317 Project Proposal (Topic A.5: Filtered Vector Indexing)}
+
+\author{Nofil Siddiqui}
+\affiliation{\institution{Concordia University}\city{Montreal}\country{Canada}}
+\author{Teammate Name}
+\affiliation{\institution{Concordia University}\city{Montreal}\country{Canada}}
+
+\maketitle
+
+\section{Problem Statement}
+Many vector queries combine similarity search with a filter, for example: find the 10 images
+most similar to a query \texttt{WHERE country = 'Canada'}. There are three common ways to run
+such a query: \emph{pre-filter} (exact search over the matching vectors only), \emph{post-filter}
+(approximate search, then drop non-matching results), and \emph{in-filter} (skip non-matching
+vectors while traversing the index). No method is best for every query. Our question is: can we
+pick the best method for each query, cheaply and reliably?
+
+\section{Motivation and Relevance}
+Filtered queries are common: product search by category, image search by date or place, and
+retrieval with access-control rules. A wrong choice either returns wrong results or wastes time.
+In a pilot test on SIFT1M, we kept the number of matching vectors fixed and only changed where
+they are. With a 10\% filter, HNSW reached recall 1.0 when the matches were near the query, but
+0.0 when they were far. When half the data matched, pre-filtering was exact but over
+100$\times$ slower than HNSW. So the total number of matches (\emph{global selectivity})
+is not enough to choose a method.
+
+\section{Related Approaches}
+HNSW~\cite{malkov2020hnsw} and IVF~\cite{jegou2011pq} are the standard ANN indexes, and
+FAISS~\cite{douze2024faiss} supports filters through ID selectors. Filtered-DiskANN~\cite{gollapudi2023filtered}
+and ACORN~\cite{patel2024acorn} change graph construction or traversal to handle filters, and
+CAPS~\cite{gupta2023caps} partitions vectors by attribute. Milvus~\cite{wang2021milvus} and
+AnalyticDB-V~\cite{wei2020analyticdbv} choose between query plans with a cost model, but they
+estimate global selectivity. We differ in two ways: we estimate \emph{local selectivity} (how
+many matches lie near the query), and we build our own index and planner instead of applying
+an existing implementation.
+
+\section{Proposed Approach}
+Our system has four parts.
+(1)~\textbf{FA-IVF index}: an IVF index (k-means clusters) that also stores a small label
+summary per cluster: label counts for categorical attributes, and min/max plus a histogram for
+numeric ones.
+(2)~\textbf{Estimator}: for each query, it reads the summaries of the clusters nearest to the
+query to estimate both global and local selectivity.
+(3)~\textbf{Cost model}: it predicts the cost of each method from these estimates, and is
+calibrated once per dataset with a short benchmark.
+(4)~\textbf{Planner}: it picks the cheapest method that meets a recall target and sets its
+parameters. The candidate methods are pre-filter, an FA-IVF filtered scan that skips clusters
+with no matches, HNSW in-filter and HNSW post-filter.
+
+\section{Evaluation Plan}
+\textbf{Datasets} (five approved families): YFCC-10M and YouTube-8M with real labels, GloVe-100
+with word frequency as a numeric attribute, and SIFT1M and Deep1M with generated labels (up to
+10M vectors for scaling).
+\textbf{Baselines}: pre-filter, HNSW post-filter, HNSW in-filter, IVF in-filter and
+ACORN~\cite{patel2024acorn}, plus a global-selectivity planner (ablation) and a per-query oracle.
+\textbf{Metrics}: Recall@10 always reported with QPS, p50/p99 latency, distance computations,
+index size, memory, build time, and planner accuracy and overhead.
+\textbf{Variables}: selectivity (50\%, 10\%, 1\%, 0.1\%, 0.01\%), filter--query correlation
+(near, random, far), search parameters, dataset size, and range and multi-label filters.
+All methods use the same data subsets, queries and ground truth~\cite{simhadri2024bigann}.
+
+\section{Anticipated Difficulties}
+Large downloads and preprocessing for YFCC and YouTube-8M; computing exact filtered ground truth
+for every filter; fair timing between Python and C++ code; a cost model that works across
+datasets; and building ACORN from source, since it is not in the pip release of FAISS.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

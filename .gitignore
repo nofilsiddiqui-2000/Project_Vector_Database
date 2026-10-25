@@ -35,5 +35,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Personal planning notes (kept local, not part of the codebase)
-docs/
+# Personal planning notes stay local; only the course deliverables in docs/ are shared
+docs/*
+!docs/proposal/
+!docs/Proposal_Presentation.pptx
