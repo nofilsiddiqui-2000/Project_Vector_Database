@@ -63,6 +63,43 @@ Both experiments compare pre-filter, HNSW post-filter and HNSW in-filter on SIFT
 number of matches the same but places them near the query, at random, or far from it. Results
 and plots go to `results/`. The first run builds and caches an HNSW index in `indexes/`.
 
+## Datasets
+
+Five approved dataset families, each converted to one common format with filters and exact
+ground truth. Every method is evaluated on the same subsets, queries and answers.
+
+| Dataset | Family | Vectors | Dim | Labels |
+|---|---|---|---|---|
+| `sift1m` | SIFT | 1,000,000 | 128 | generated |
+| `deep1m` | Deep | 1,000,000 (first 1M of Deep1B) | 96 | generated |
+| `glove100` | GloVe | 1,183,517 (Twitter, angular) | 100 | real word-frequency rank + generated |
+| `yfcc1m` | YFCC | 1,000,000 (first 1M of YFCC-10M) | 192 | real tags + official query filters + generated |
+| `yt8m1m` | YouTube-8M | ~1,000,000 videos (mean RGB) | 1024 | real classes + generated |
+
+```bash
+python scripts/download_sift1m.py
+python scripts/download_datasets.py all      # ~8.5 GB in total (Deep, GloVe, YFCC, YouTube-8M)
+python scripts/prepare_datasets.py all       # writes datasets/prepared/<name>/
+python scripts/summarize_datasets.py         # table of datasets and workloads
+pytest                                       # includes ground-truth checks on every dataset
+```
+
+Every dataset gets 15 generated workloads (`gen_<random|near|far>_<selectivity>`) at 50%, 10%, 1%,
+0.1% and 0.01% selectivity, with exactly that many matches per query:
+
+- **random:** a range filter on a random attribute `u`.
+- **near / far:** a label filter on `region` (k-means regions closest to or farthest from the
+  query) AND a range filter on `u`.
+
+Real-label workloads (`real_*`) use each dataset's own metadata:
+
+- GloVe: the most frequent words.
+- YFCC: the official 1–2 tag query filters.
+- YouTube-8M: one or two of the query video's own classes.
+
+Each workload has 1,000 queries and exact top-100 ground truth. `manifest.json` in each dataset
+folder records the source, seeds and SHA-256 checksums.
+
 ## Planned tech stack
 
 Python, NumPy, FAISS, hnswlib, plus C++ (pybind11) or Numba for our index. Docker for reproducibility.
