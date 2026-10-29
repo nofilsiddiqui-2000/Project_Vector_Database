@@ -2,8 +2,15 @@
 
 COEN 6317 (Vector Databases) course project, Concordia University, Fall 2026.
 
-> **Status:** planning stage. This README describes what we aim to build. It will be
-> updated with install and run instructions as the code is written.
+> **Status:** dataset preparation and initial SIFT baseline experiments are implemented.
+> The proposed index extension, estimator, and query planner are planned work.
+
+## Proposal materials
+
+- [Proposal report source](docs/proposal/main.tex) and [references](docs/proposal/refs.bib)
+- [Proposal presentation](docs/Proposal_Presentation.pptx) (five slides with speaker notes)
+
+The proposal materials describe the current agreed scope for contributors.
 
 ## The problem
 
