@@ -2,6 +2,12 @@
 % Compile on Overleaf: upload main.tex and refs.bib, then Recompile.
 \documentclass[sigconf,nonacm]{acmart}
 \settopmatter{printfolios=false}
+% Check the one-page limit, including references, during compilation.
+\AddToHook{shipout/before}{%
+  \ifnum\value{page}>1\relax
+    \PackageError{proposal}{Proposal exceeds the one-page limit}{Shorten the proposal.}%
+  \fi
+}
 
 \begin{document}
 
@@ -16,50 +22,61 @@
 \maketitle
 
 \section{Problem Statement}
-Filtered vector search finds similar vectors that also satisfy a condition, such as finding
-similar images from a particular country. A standard vector index may search many vectors
-that do not satisfy the filter. This project will investigate how to choose a search method
-based on how many vectors match the filter and where they lie in the vector space.
+A vector database stores items such as images as vectors and returns those closest to a query. Many queries also have a filter, for example: the 10 images most similar to
+a dog photo, but only images labelled as taken in Canada. The share of vectors that pass the
+filter is its \emph{selectivity}. We will study how to choose a search method for each query,
+using both how many vectors match the filter and how close those matches are to the query.
 
 \section{Motivation and Relevance}
-Many search applications need both similarity and filters. For example, a product search may
-restrict results by category, while an image search may restrict them by date or location.
-Handling these conditions efficiently is important because users need relevant results within
-the allowed subset. Studying filtered search can help explain the trade-off between search
-speed and result quality.
+Filters are common in product, image and document search. The best method depends on the
+filter, so no single method suits every query. Two filters can match the same 10\% of vectors,
+with matches near the query in one case and far from it in the other. Systems usually decide
+using only the number of matches; we ask whether knowing \emph{where} the matches are helps.
 
 \section{Related Approaches}
-Common strategies include filtering before vector search, filtering the search results, and
-checking filters during index search. HNSW~\cite{malkov2020hnsw} uses a graph, while IVF groups
-vectors into clusters. FAISS~\cite{douze2024faiss} provides implementations of these indexes,
-and ACORN~\cite{patel2024acorn} addresses graph search with filters. We plan to build on existing
-search libraries by adding cluster attribute summaries and a planner that uses these summaries
-to choose a search method.
+Indexes avoid comparing the query with every vector. HNSW~\cite{malkov2020hnsw} links similar
+vectors in a graph and walks toward the query; IVF~\cite{jegou2011pq} groups vectors into
+k-means clusters and scans only the clusters closest to the query. FAISS~\cite{douze2024faiss}
+implements both. A filter can be applied in three ways.
+\emph{Pre-filtering} finds all matching vectors first and compares the query with each one. It is
+always exact, but its cost grows with the number of matches.
+\emph{Post-filtering} runs a normal search for $k'$ candidates, then removes those that fail the
+filter. It is fast when many vectors match, but to return $k$ results it needs about
+$k/s$ candidates at selectivity $s$, so it returns too few results when $s$ is small.
+\emph{In-filtering} checks the filter during the search: non-matching vectors are still visited as
+stepping stones, but only matching ones are kept. Since the walk moves toward the query, it works
+well when matches lie near the query, but it may stop before reaching matches that lie far away.
+ACORN~\cite{patel2024acorn} adapts the HNSW graph to filters.
+Milvus~\cite{wang2021milvus} and AnalyticDB-V~\cite{wei2020analyticdbv} choose between strategies
+with a cost model, but based on the overall number of matches. We build on existing indexes and
+add cluster summaries, match estimation and a per-query planner.
 
 \section{Proposed Approach}
-The proposed system has three main components. First, an IVF index will store summaries of
-the attributes in each cluster. Second, an estimator will use summaries from nearby clusters
-to estimate the fraction of vectors that match the filter near a query. Third, a query planner
-will use these estimates and a simple cost model to choose between pre-filtering, filtered IVF
-search, and HNSW search with filtering. We will study whether this approach offers useful
-trade-offs between search speed and recall.
+(1)~\textbf{Index summaries}: each IVF cluster stores label counts and small histograms for numeric
+attributes, e.g.\ a cluster of 1,000 images may hold 310 Canadian ones.
+(2)~\textbf{Estimator}: it reads the summaries of the clusters nearest the query to estimate the
+share of nearby vectors that match (\emph{local selectivity}), next to the share in the whole
+database (\emph{global selectivity}). For example, a filter matching 10\% of all images may match
+only 0.5\% of the images near one query.
+(3)~\textbf{Planner}: a simple cost model, fitted on sample search timings, uses both estimates to
+choose exact pre-filtering, filtered IVF search (which skips clusters with no matches), HNSW
+in-filtering or HNSW post-filtering. We will test whether these choices save more time than the
+planner costs.
 
 \section{Evaluation Plan}
-\textbf{Datasets}: SIFT, Deep, GloVe, YFCC, and YouTube-8M, using manageable subsets.
-We will use real metadata where available and generated attributes for controlled experiments.
-\textbf{Baselines}: exact pre-filtering, HNSW post-filtering, HNSW in-filtering, and standard
-IVF filtering. A planner using only the overall fraction of matches will provide an additional
-comparison.
-\textbf{Metrics}: Recall@10 together with query latency and queries per second, plus index
-size, build time, and planner overhead.
-\textbf{Variables}: selectivity (50\%, 10\%, 1\%, 0.1\%, 0.01\%), near/random/far match
-locations, and search settings. All methods will use the same data subsets, queries, filters,
-and ground truth.
+\textbf{Datasets}: SIFT, Deep, GloVe, YFCC and YouTube-8M (about 1M vectors each), with real
+labels where available and generated labels for controlled tests.
+\textbf{Baselines}: exact pre-filtering, HNSW post-filtering, HNSW in-filtering and standard IVF
+filtering, plus a planner that uses only the overall share of matches.
+\textbf{Metrics}: Recall@10 (share of the true top-10 found), always with latency and queries per
+second, plus index size, build time and planner overhead. The cost model is fitted on queries
+separate from the test queries.
+\textbf{Variables}: selectivity (50\%, 10\%, 1\%, 0.1\%, 0.01\%), matches near/random/far from
+the query, and search settings. All methods use the same data, queries, filters and ground truth.
 
 \section{Anticipated Difficulties}
-Expected challenges include preparing consistent datasets and filters, computing exact ground
-truth, and comparing methods fairly. Estimating matches from compact cluster summaries and
-keeping the planner's overhead small will also require attention.
+Computing exact filtered ground truth, timing methods fairly, inaccurate estimates for filters
+that combine attributes, and a planner that may cost more time than it saves.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
