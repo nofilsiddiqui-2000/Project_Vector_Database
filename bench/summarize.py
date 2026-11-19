@@ -35,7 +35,7 @@ def winners(cfg):
     best = ok.loc[ok.groupby(["mode", "target_selectivity"]).qps.idxmax()]
     best = best.assign(cell=best.method + "(" + best.param.astype(str) + ") " + best.qps.round().astype(int).astype(str))
     table = best.pivot(index="target_selectivity", columns="mode", values="cell")
-    return table.reindex(columns=MODES).sort_index(ascending=False).fillna("none reaches target")
+    return table.reindex(columns=MODES).sort_index(ascending=False).astype(object).fillna("none reaches target")
 
 
 def main():

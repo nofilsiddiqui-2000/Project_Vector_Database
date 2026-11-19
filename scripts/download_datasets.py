@@ -42,7 +42,7 @@ def fetch(url, dest, n_bytes=None):
         while chunk := r.read(1 << 20):
             f.write(chunk)
     if tmp.stat().st_size != n_bytes:
-        raise IOError(f"incomplete download: {url}")
+        raise OSError(f"incomplete download: {url}")
     tmp.replace(dest)
 
 

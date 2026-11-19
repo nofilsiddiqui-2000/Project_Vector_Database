@@ -60,7 +60,7 @@ def test_label_summaries_are_exact_counts(built):
 
 @pytest.mark.parametrize("flt", FILTERS)
 def test_global_estimate_is_close(built, flt):
-    ds, index, ev = built
+    _ds, index, ev = built
     true = ev.mask(flt).mean()
     assert abs(index.estimate_global(flt) - true) < 0.03
     assert index.prepare(flt).global_sel == pytest.approx(index.estimate_global(flt))
@@ -68,7 +68,7 @@ def test_global_estimate_is_close(built, flt):
 
 @pytest.mark.parametrize("flt", FILTERS)
 def test_no_cluster_with_a_match_is_estimated_empty(built, flt):
-    ds, index, ev = built
+    _ds, index, ev = built
     mask = ev.mask(flt)
     has_match = np.bincount(index.assign[mask], minlength=index.nlist) > 0
     assert (index.prepare(flt).expected[has_match] > 0).all()

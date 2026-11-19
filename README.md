@@ -2,8 +2,10 @@
 
 COEN 6317 (Vector Databases) course project, Concordia University, Fall 2026.
 
-> **Status:** dataset preparation and initial SIFT baseline experiments are implemented.
-> The proposed index extension, estimator, and query planner are planned work.
+> **Status:** datasets, baselines, the filter-aware IVF index, the selectivity estimator and the
+> planner are implemented. Benchmarks are done on SIFT1M, Deep1M and GloVe-100 (generated
+> workloads). YFCC and YouTube-8M benchmarks, real-label workloads and Docker are in progress.
+> Everything runs locally from the command line (see "Running the experiments").
 
 ## Proposal materials
 
@@ -38,13 +40,16 @@ No single strategy is best for every query.
 1. **Build a filter-aware IVF index** that stores a small summary of the attribute values in each cluster.
 2. **Estimate local selectivity**: use those summaries to estimate how many matching vectors are
    *near the query*, not just how many exist in the whole database.
-3. **Build a query planner** that uses this estimate and a cost model to choose the best
-   strategy for each query.
+3. **Build a query planner** that uses this estimate to choose the best strategy for each query.
+   It is a lookup table learned from benchmark runs, keyed on global selectivity and the
+   local-to-global ratio.
 4. **Evaluate it thoroughly** against existing approaches.
 
 ## Evaluation plan
 
-- **Baselines:** pre-filter (exact), HNSW post-filter, HNSW in-filter, IVF in-filter, ACORN
+- **Baselines:** pre-filter (exact), HNSW post-filter, HNSW in-filter (FAISS id selector),
+  standard IVF filtering, and a planner that only knows the global selectivity.
+  ACORN is discussed as related work; it is not in the pip FAISS package.
 - **Datasets:** YFCC-10M, YouTube-8M, GloVe, SIFT, Deep (GIST as a backup)
 - **What we vary:** filter selectivity (50%, 10%, 1%, 0.1%, 0.01%), how the filter relates to
   the query (matches near it, far from it, or random), search parameters, dataset size
@@ -107,29 +112,62 @@ Real-label workloads (`real_*`) use each dataset's own metadata:
 Each workload has 1,000 queries and exact top-100 ground truth. `manifest.json` in each dataset
 folder records the source, seeds and SHA-256 checksums.
 
-## Planned tech stack
+## Running the experiments
 
-Python, NumPy, FAISS, hnswlib, plus C++ (pybind11) or Numba for our index. Docker for reproducibility.
+Everything runs on your own computer from the repo root, inside the `.venv`.
+One command runs the whole pipeline for a dataset: download + prepare (skipped if already
+prepared), benchmark, summarize, and planner evaluation.
 
-## Planned repository layout
+```bash
+python scripts/run_pipeline.py sift1m                      # one dataset, all steps
+python scripts/run_pipeline.py sift1m deep1m glove100       # several datasets
+python scripts/run_pipeline.py deep1m --steps summarize evaluate   # only some steps
+python scripts/run_pipeline.py sift1m --steps bench --methods prefilter ivf   # re-run some methods
+```
+
+- The benchmark step takes about 1 to 2 hours per dataset at 400 queries per workload
+  (`--queries` changes this). It builds an HNSW index once and caches it in `indexes/`.
+- Results go to `results/bench/<dataset>/<workload>.csv`, one file per workload. A workload that
+  already has a CSV is skipped, so an interrupted run continues where it stopped. Delete the CSV
+  (or pass `--methods`) to re-run it.
+- Summaries and planner results are printed and saved in `results/reports/`; the learned planner
+  table goes to `results/planner_<dataset>.json`.
+- `--mmap` keeps the vectors on disk instead of in RAM.
+- `python scripts/progress_report.py` writes `progress_report.txt` (tests + benchmark status).
+
+The single steps can also be run on their own:
+
+```bash
+python -m bench.runner --dataset sift1m --queries 400
+python -m bench.summarize --dataset sift1m --split test
+python -m planner.evaluate --dataset sift1m
+python -m experiments.estimator_test --dataset sift1m   # estimated vs true local selectivity
+```
+
+## Tech stack
+
+Python, NumPy, pandas, FAISS, hnswlib. Docker for reproducibility (planned).
+
+## Repository layout
 
 ```
-data/        dataset loaders, attribute generation, ground truth
-index/       our filter-aware IVF index
-planner/     selectivity estimator, cost model, planner
-baselines/   wrappers for FAISS / hnswlib / ACORN
-bench/       benchmark runner
-plots/       scripts that produce the report figures
-scripts/     download data and reproduce experiments
+data/          dataset loaders, filters, generated attributes, workloads, ground truth
+index/         our filter-aware IVF index (ivf_summary.py)
+planner/       planner (planner.py) and replay evaluation (evaluate.py)
+baselines/     pre-filter, HNSW post-filter / in-filter
+bench/         benchmark runner and summaries
+experiments/   pilot experiments and the estimator test
+scripts/       download, prepare, run the full pipeline, progress report
+tests/         pytest tests
 ```
 
 ## Milestones
 
-- [ ] Project proposal (1-page report + presentation)
-- [ ] Datasets, filters and ground truth ready
-- [ ] Baselines and benchmark harness
-- [ ] Filter-aware index and planner
-- [ ] Full experiments
+- [x] Project proposal (1-page report + presentation)
+- [x] Datasets, filters and ground truth ready
+- [x] Baselines and benchmark harness (warm-up, repeats, latency percentiles and memory still to add)
+- [x] Filter-aware index and planner
+- [ ] Full experiments (3 of 5 datasets done)
 - [ ] Final report + presentation
 - [ ] Reproducibility (Docker, scripts, final README)
 
@@ -138,4 +176,4 @@ scripts/     download data and reproduce experiments
 | Member | GitHub |
 |---|---|
 | Nofil Siddiqui | [@nofilsiddiqui-2000](https://github.com/nofilsiddiqui-2000) |
-| _Teammate_ | _TBD_ |
+| Mustafa Ghouri | collaborator |

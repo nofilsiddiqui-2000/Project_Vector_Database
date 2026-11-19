@@ -34,7 +34,7 @@ def built():
 
 @pytest.mark.parametrize("flt", FILTERS)
 def test_fast_global_estimate_is_close(built, flt):
-    ds, index, ev = built
+    _ds, index, ev = built
     assert abs(index.estimate_global_fast(flt) - ev.mask(flt).mean()) < 0.03
 
 
@@ -42,7 +42,7 @@ def test_levels_and_cells():
     assert selectivity_level(1e-4) == 0 and selectivity_level(0.001) == 1 and selectivity_level(0.5) == 4
     assert cell_of(1e-4, 2) == 0                      # skipped levels ignore the ratio
     assert cell_of(0.5, 2) == 42 and cell_of(0.5) == 40
-    assert [ratio_class(l, 0.1) for l in (0.01, 0.1, 0.3)] == [0, 1, 2]
+    assert [ratio_class(loc, 0.1) for loc in (0.01, 0.1, 0.3)] == [0, 1, 2]
 
 
 def table(rows):
@@ -64,7 +64,7 @@ def test_planner_learns_cheapest_config_that_reaches_the_target():
 
 
 def test_planner_skips_local_estimate_for_tiny_selectivity(built):
-    ds, index, ev = built
+    ds, index, _ev = built
     p = Planner({0: ("prefilter", 0), 10: ("prefilter", 0)}, ("prefilter", 0))
     flt = [{"attr": "x", "op": "range", "lo": 0.0, "hi": 0.0005}]
     choice, scores = p.plan(index, ds.queries[0], flt)

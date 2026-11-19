@@ -83,7 +83,7 @@ def test_exact_knn_matches_numpy(toy):
     ev = FilterEvaluator(ds)
     filters = generated_filters(ds, centroids, "far", 0.01, range(10))
     masks = np.stack([ev.mask(f) for f in filters])
-    ids, dists = exact_filtered_knn(ds.base, ds.queries[:10], masks, k=20, chunk=3000)
+    ids, _dists = exact_filtered_knn(ds.base, ds.queries[:10], masks, k=20, chunk=3000)
     for r in range(10):
         valid = np.flatnonzero(masks[r])
         d = ((ds.base[valid].astype(np.float64) - ds.queries[r]) ** 2).sum(axis=1)
@@ -117,7 +117,7 @@ def test_prepared_dataset(name):
     ev = FilterEvaluator(ds)
     rng = np.random.default_rng(0)
     for wname in workloads:
-        w, ids, dists, n_match = load_workload(ds, wname)
+        w, ids, _dists, n_match = load_workload(ds, wname)
         assert len(w["filters"]) == len(w["query_ids"]) == len(ids)
         assert n_match.min() >= 10, f"{wname}: some query has fewer than 10 matches"
         if w.get("kind") == "generated":

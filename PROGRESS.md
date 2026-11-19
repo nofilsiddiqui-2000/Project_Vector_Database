@@ -21,7 +21,7 @@ selectivity (Deep1M, GloVe-100), reaching recall 0.9 on 92% to 97% of unseen tes
 - [x] Benchmarks finished on SIFT1M (400 queries per workload), Deep1M and GloVe-100 (200 each), 15 workloads each
 - [x] Tests: `pytest` (estimator, pre-filter, planner, data pipeline) passes on the laptop with real FAISS
 - [x] Report draft (all sections, 2 tables, architecture figure), see `docs/report/` once added
-- [x] Colab notebooks for running a dataset (`notebooks/`)
+- [x] Local pipeline command that runs everything on one computer (`scripts/run_pipeline.py`); the Colab notebooks were removed
 
 ## Results so far (test queries, target recall 0.9, planner estimation time included)
 
@@ -47,18 +47,15 @@ Main findings:
 
 ## How to reproduce
 
-Laptop (small checks): `pytest`.
-
-Colab (benchmarks, needs about 12 GB RAM): use `notebooks/vdb_new_dataset_colab_v3.ipynb`, set `DATASET` to `deep1m` or
-`glove100`, run the cells in order. Equivalent commands:
+Everything runs locally from the repo root, inside the `.venv` (see the README):
 
 ```bash
-python scripts/download_datasets.py deep          # or: glove  (SIFT1M: scripts/download_sift1m.py)
-python scripts/prepare_datasets.py deep1m
-python -m bench.runner --dataset deep1m --queries 200
-python -m bench.summarize --dataset deep1m --split test
-python -m planner.evaluate --dataset deep1m
+pytest
+python scripts/run_pipeline.py sift1m deep1m glove100
 ```
+
+This downloads and prepares a dataset if needed, runs the benchmark, and saves the summary and planner
+results in `results/reports/`. Single steps: `python scripts/run_pipeline.py deep1m --steps summarize evaluate`.
 
 Raw results are not in git (`results/`, `datasets/` and `indexes/` are ignored). `python scripts/progress_report.py` writes
 `progress_report.txt` with file sizes, tests and benchmark status.
@@ -72,8 +69,8 @@ bench/runner.py            runs all methods on all workloads, records recall / t
 bench/summarize.py         tables from the benchmark CSVs
 planner/planner.py         lookup-table planner (fit, plan, save)
 planner/evaluate.py        replay evaluation against baselines and oracles
+scripts/run_pipeline.py    runs download, prepare, benchmark, summary and planner evaluation locally
 tests/                     test_ivf_summary, test_prefilter, test_planner, data tests
-notebooks/                 Colab notebooks
 ```
 
 ## Left to do

@@ -12,7 +12,6 @@ after the cheap global estimate and never computes the per-cluster statistics.
 """
 
 import json
-import math
 
 import numpy as np
 
@@ -52,7 +51,7 @@ class Planner:
         df = df[df["split"] == "train"].copy()
         df["cfg"] = list(zip(df["method"], df["param"].astype(int)))
         q = df.drop_duplicates(["workload", "pos"]).set_index(["workload", "pos"])
-        ratio = [ratio_class(l, g) for l, g in zip(q["est_fast_local"], q["est_fast_global"])]
+        ratio = [ratio_class(loc, g) for loc, g in zip(q["est_fast_local"], q["est_fast_global"])]
         q["cell"] = [cell_of(g, r if use_local else None) for g, r in zip(q["est_fast_global"], ratio)]
         df = df.join(q["cell"], on=["workload", "pos"])
 

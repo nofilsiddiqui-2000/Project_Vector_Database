@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from planner.planner import Planner, SKIP_LEVELS, ratio_class, selectivity_level
+from planner.planner import SKIP_LEVELS, Planner, ratio_class, selectivity_level
 
 ROOT = Path(__file__).resolve().parent.parent
 pd.set_option("display.width", 220)
