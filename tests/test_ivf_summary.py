@@ -137,7 +137,7 @@ def sparse_index(built):
 
 
 def test_sparse_summary_is_used_and_counts_are_exact(built, sparse_index):
-    ds, dense, _ = built
+    _ds, dense, _ = built
     assert not sparse_index.cat_counts and set(sparse_index.sparse_counts) == {"tags", "region"}
     for attr in ("tags", "region"):
         values = np.arange(dense.cat_counts[attr].shape[1])
