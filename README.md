@@ -130,6 +130,12 @@ python scripts/run_pipeline.py sift1m --steps bench --methods prefilter ivf   # 
 - Results go to `results/bench/<dataset>/<workload>.csv`, one file per workload. A workload that
   already has a CSV is skipped, so an interrupted run continues where it stopped. Delete the CSV
   (or pass `--methods`) to re-run it.
+- Timing: every search runs on one CPU thread. Each configuration runs over the whole query list
+  after a few untimed warm-up queries, the list is repeated 3 times (`--repeats`), and the median
+  time per query is kept. The summary reports recall, QPS and p50/p95/p99 latency together.
+- `results/bench/<dataset>/build.json` holds the build time and size of every index (HNSW, plain
+  IVF, our summaries) and the memory use of the run; `env.json` holds the machine and library
+  versions. `--rebuild-hnsw` rebuilds the cached HNSW index to time its construction.
 - Summaries and planner results are printed and saved in `results/reports/`; the learned planner
   table goes to `results/planner_<dataset>.json`.
 - `--mmap` keeps the vectors on disk instead of in RAM.

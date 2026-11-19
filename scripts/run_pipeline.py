@@ -3,6 +3,7 @@
 Steps (in order):
   data       download the raw files and prepare datasets/prepared/<name>/   (skipped if already prepared)
   bench      run every search method on the workloads -> results/bench/<name>/*.csv
+             (+ build.json: index build times, sizes, memory; env.json: machine and versions)
              (workloads that already have a CSV are skipped, so an interrupted run can be resumed)
   summarize  fastest method per workload             -> printed and saved in results/reports/
   evaluate   train and replay the planners           -> printed and saved in results/reports/,
@@ -64,6 +65,9 @@ def main():
     ap.add_argument("--queries", type=int, default=400, help="queries per workload (half train, half test)")
     ap.add_argument("--workloads", nargs="*", help="bench: only these workloads (default: all generated ones)")
     ap.add_argument("--methods", nargs="*", help="bench: only run (and replace) these methods")
+    ap.add_argument("--repeats", type=int, default=3, help="bench: repeat the query list, keep the median time")
+    ap.add_argument("--warmup", type=int, default=5, help="bench: untimed queries per configuration first")
+    ap.add_argument("--rebuild-hnsw", action="store_true", help="bench: rebuild the cached HNSW index (to time it)")
     ap.add_argument("--mmap", action="store_true", help="bench: keep the vectors on disk to save RAM")
     ap.add_argument("--target", type=float, default=0.9, help="evaluate: recall target")
     a = ap.parse_args()
@@ -74,7 +78,10 @@ def main():
         if "data" in a.steps:
             step_data(name)
         if "bench" in a.steps:
-            cmd = [sys.executable, "-m", "bench.runner", "--dataset", name, "--queries", str(a.queries)]
+            cmd = [sys.executable, "-m", "bench.runner", "--dataset", name, "--queries", str(a.queries),
+                   "--repeats", str(a.repeats), "--warmup", str(a.warmup)]
+            if a.rebuild_hnsw:
+                cmd.append("--rebuild-hnsw")
             if a.workloads:
                 cmd += ["--workloads", *a.workloads]
             if a.methods:

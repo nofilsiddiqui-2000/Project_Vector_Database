@@ -119,6 +119,28 @@ class FilterAwareIVF:
             self._derived[key] = m.astype(np.float32)
         return self._derived[key]
 
+    # ------------------------------------------------------------------ size
+
+    def nbytes(self):
+        """Memory used by each part of the index, in bytes (the base vectors are not counted).
+
+        centroids  k-means centroids (+ their squared norms)
+        lists      inverted lists: which vectors are in which cluster (plain IVF needs these too)
+        summaries  our addition: per-cluster label counts and histograms, plus whole-database totals
+        cache      float32 matrices derived from the summaries on first use (to answer clauses fast)
+        """
+        summaries = sum(c.nbytes for c in self.cat_counts.values())
+        summaries += sum(e.nbytes + c.nbytes for e, c in self.num_hist.values())
+        summaries += sum(c.nbytes for c in self.glob_counts.values())
+        summaries += sum(c.nbytes for c in self.glob_cum.values())
+        return {
+            "centroids": int(self.centroids.nbytes + self.c2.nbytes),
+            "lists": int(self.assign.nbytes + self.list_ids.nbytes + self.list_bounds.nbytes
+                         + self.sizes.nbytes + self.sizes_f.nbytes),
+            "summaries": int(summaries),
+            "cache": int(sum(m.nbytes for m in self._derived.values())),
+        }
+
     # --------------------------------------------------------------- estimate
 
     def prepare(self, flt, rows=None):

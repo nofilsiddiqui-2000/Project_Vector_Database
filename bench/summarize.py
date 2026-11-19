@@ -1,4 +1,5 @@
-"""Summarize the benchmark tables: which method is fastest at recall >= 0.9, per workload.
+"""Summarize the benchmark tables: which method is fastest at recall >= 0.9, per workload, with its
+latency percentiles, plus the build time / size / memory of every index.
 
 Run from the repo root:
     python -m bench.summarize --dataset sift1m
@@ -6,6 +7,7 @@ Run from the repo root:
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +15,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 MODES = ["near", "random", "far"]
 TARGET_RECALL = 0.9
+pd.set_option("display.width", 220)
 
 
 def load(dataset, split=None):
@@ -24,18 +27,46 @@ def load(dataset, split=None):
 
 
 def per_config(df):
-    """One row per workload / method / parameter: mean recall and queries per second."""
+    """One row per workload / method / parameter: mean recall, QPS, latency percentiles (ms), distances."""
     g = df.groupby(["mode", "target_selectivity", "method", "param"])
     return g.agg(recall=("recall", "mean"), qps=("time", lambda t: len(t) / t.sum()),
-                 ndis=("ndis", "mean")).reset_index()
+                 p50_ms=("time", lambda t: t.quantile(0.50) * 1e3),
+                 p95_ms=("time", lambda t: t.quantile(0.95) * 1e3),
+                 p99_ms=("time", lambda t: t.quantile(0.99) * 1e3),
+                 ndis=("ndis", "mean"), n_queries=("time", "size")).reset_index()
+
+
+def best_per_workload(cfg):
+    """The fastest configuration (highest QPS) whose mean recall reaches the target, per workload."""
+    ok = cfg[cfg.recall >= TARGET_RECALL]
+    return ok.loc[ok.groupby(["mode", "target_selectivity"]).qps.idxmax()]
 
 
 def winners(cfg):
-    ok = cfg[cfg.recall >= TARGET_RECALL]
-    best = ok.loc[ok.groupby(["mode", "target_selectivity"]).qps.idxmax()]
+    best = best_per_workload(cfg)
     best = best.assign(cell=best.method + "(" + best.param.astype(str) + ") " + best.qps.round().astype(int).astype(str))
     table = best.pivot(index="target_selectivity", columns="mode", values="cell")
     return table.reindex(columns=MODES).sort_index(ascending=False).astype(object).fillna("none reaches target")
+
+
+def build_table(dataset):
+    path = ROOT / "results" / "bench" / dataset / "build.json"
+    if not path.exists():
+        return None
+    b = json.loads(path.read_text())
+    ivf = b["ivf"]
+    rows = [
+        ("HNSW (vectors + graph)", b["hnsw"].get("build_s"), b["hnsw"]["size_mb"]),
+        ("plain IVF (centroids + lists)", ivf["build_s"], ivf["plain_ivf_size_mb"]),
+        ("filter-aware IVF: + summaries", None, ivf["size_mb"]["summaries"]),
+        ("filter-aware IVF: + cache", None, ivf["size_mb"]["cache"]),
+        ("pre-filter (flat copy of vectors)", None, b["prefilter"]["flat_index_mb"]),
+    ]
+    t = pd.DataFrame(rows, columns=["structure", "build_s", "size_mb"])
+    mem = ", ".join(f"{k} {v:.0f}" for k, v in b["memory_mb"].items())
+    return (f"{b['dataset']}: {b['n']} vectors x {b['dim']} dims = {b['base_vectors_mb']:.0f} MB of raw vectors\n"
+            + t.to_string(index=False) + f"\nMemory of the run (MB): {mem}\n"
+            + "(plain IVF and filter-aware IVF share one clustering; the build time covers both)")
 
 
 def main():
@@ -49,13 +80,25 @@ def main():
     print(f"Fastest configuration with mean recall >= {TARGET_RECALL} (QPS after the name)\n")
     print(winners(cfg).to_string())
 
+    print("\nThe same winners with their recall and latency (ms):\n")
+    best = best_per_workload(cfg).sort_values(["target_selectivity", "mode"], ascending=[False, True])
+    cols = ["target_selectivity", "mode", "method", "param", "recall", "qps", "p50_ms", "p95_ms", "p99_ms", "ndis"]
+    print(best[cols].round({"recall": 3, "qps": 0, "p50_ms": 3, "p95_ms": 3, "p99_ms": 3, "ndis": 0}).to_string(index=False))
+
     print("\nBest QPS reaching the target, per method (blank = never reaches it):\n")
     ok = cfg[cfg.recall >= TARGET_RECALL]
-    best = ok.groupby(["mode", "target_selectivity", "method"]).qps.max().round().astype(int).unstack("method")
-    print(best.reindex(MODES, level="mode").sort_index(level=[0, 1], ascending=[True, False]).to_string())
+    by_method = ok.groupby(["mode", "target_selectivity", "method"]).qps.max().round().astype(int).unstack("method")
+    print(by_method.reindex(MODES, level="mode").sort_index(level=[0, 1], ascending=[True, False]).to_string())
 
-    est = df.drop_duplicates(["workload", "pos"]).est_time
-    print(f"\nEstimator cost per query: mean {est.mean() * 1e3:.2f} ms, max {est.max() * 1e3:.2f} ms")
+    per_query = df.drop_duplicates(["workload", "pos"])
+    est = per_query["est_fast_time"] if "est_fast_time" in per_query else per_query["est_time"]
+    print(f"\nPlanner estimator cost per query: mean {est.mean() * 1e3:.3f} ms, "
+          f"p99 {est.quantile(0.99) * 1e3:.3f} ms, max {est.max() * 1e3:.3f} ms")
+
+    table = build_table(args.dataset)
+    if table:
+        print("\nIndex build time and size:\n")
+        print(table)
 
 
 if __name__ == "__main__":

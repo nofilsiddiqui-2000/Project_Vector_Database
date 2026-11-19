@@ -10,10 +10,13 @@ import numpy as np
 
 def bitmap_selector(mask):
     """FAISS IDSelectorBitmap expects a little-endian packed bitmap."""
-    bits = np.packbits(mask, bitorder="little")
-    # Keep the bitmap alive alongside the selector; FAISS doesn't copy it.
-    sel = faiss.IDSelectorBitmap(len(mask), faiss.swig_ptr(bits))
-    sel._bits = bits
+    return bitmap_selector_from_bits(np.packbits(mask, bitorder="little"), len(mask))
+
+
+def bitmap_selector_from_bits(bits, n):
+    """Selector over an already packed (little-endian) bitmap of n ids."""
+    sel = faiss.IDSelectorBitmap(n, faiss.swig_ptr(bits))
+    sel._bits = bits  # keep the bitmap alive alongside the selector; FAISS doesn't copy it
     return sel
 
 
