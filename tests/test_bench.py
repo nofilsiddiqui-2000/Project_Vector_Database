@@ -96,3 +96,12 @@ def test_winners_pick_fastest_reaching_target():
     assert best.loc["near", "method"] == "post"
     assert "far" not in best.index  # nothing reaches recall 0.9 there
     assert winners(cfg).loc[0.1, "far"] == "none reaches target"
+
+
+def test_real_workloads_without_target_are_kept():
+    df = bench_table().assign(workload=lambda d: d["mode"] + "_w", selectivity=0.1)
+    real = df[df["mode"] == "near"].assign(workload="real_tags", mode="real", target_selectivity=np.nan, selectivity=0.02)
+    cfg = per_config(pd.concat([df, real]))
+    assert "real_tags" in set(cfg.workload)
+    assert "real_tags" in set(best_per_workload(cfg).workload)
+    assert "real" not in winners(cfg).columns  # the near/random/far grid only holds generated workloads

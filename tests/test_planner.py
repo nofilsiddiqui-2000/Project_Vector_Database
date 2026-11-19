@@ -80,3 +80,86 @@ def test_local_estimate_on_nearest_clusters_equals_the_full_one(built, flt):
         scores = index.centroid_scores(q)
         full = index.local_selectivity(index.prepare(flt), scores, 5)
         assert index.local_selectivity_fast(flt, scores, 5) == pytest.approx(full)
+
+
+# ---- Step 8: replay with real-label workloads, distance reuse, leave-one-dataset-out ----
+
+def fake_bench(dataset, n=40, seed=0):
+    """A recorded benchmark: a near and a far generated workload plus one real workload, all at 10%.
+    post-filter is fast but only finds near matches; ivf finds everything and is mid-speed; pre-filter is slow."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for wname, kind, local in (("gen_near_0.1", "generated", 0.5), ("gen_far_0.1", "generated", 0.0),
+                               ("real_x", "real", 0.45)):
+        for pos in range(n):
+            common = {"dataset": dataset, "workload": wname, "kind": kind, "pos": pos,
+                      "mode": wname.split("_")[1] if kind == "generated" else "real",
+                      "target_selectivity": 0.1 if kind == "generated" else np.nan,
+                      "split": "train" if pos % 2 == 0 else "test", "selectivity": 0.1,
+                      "est_fast_global": 0.1, "est_fast_local": local + rng.normal(0, 0.01),
+                      "est_fast_g_time": 1e-5, "est_fast_time": 2e-4, "scores_time": 1.5e-4}
+            near = local > 0.3
+            for method, param, rec, t in (("prefilter", 0, 1.0, 0.05), ("post", 50, 1.0 if near else 0.0, 0.0005),
+                                          ("ivf", 1000, 1.0, 0.002)):
+                rows.append(dict(common, method=method, param=param, recall=rec, time=t, ndis=1))
+    return pd.DataFrame(rows)
+
+
+def test_replay_handles_real_workloads_and_picks_by_location():
+    from planner.evaluate import replay
+
+    df = fake_bench("a")
+    summary, per_wl, _planner, _global_only = replay(df, df, 0.9)
+    s = summary.set_index("planner")
+    assert set(per_wl.workload) == {"gen_near_0.1", "gen_far_0.1", "real_x"}  # real workload not dropped
+    assert s.loc["local-aware planner", "share_ge_target"] == 1.0
+    # global-only must pick one method for near AND far at 10% -> ivf (safe) or post (fails far)
+    assert s.loc["local-aware planner", "mean_ms"] < s.loc["global-only planner", "mean_ms"]
+    assert s.loc["local-aware planner", "mean_ms"] < s.loc["always pre-filter", "mean_ms"]
+    assert s.loc["reference: per-query oracle", "mean_ms"] <= s.loc["local-aware planner", "mean_ms"] + 1e-12
+
+
+def test_reuse_credit_only_for_ivf_choices_and_never_negative():
+    from planner.evaluate import replay
+
+    df = fake_bench("a")
+    s = replay(df, df, 0.9)[0].set_index("planner")
+    # far queries go to ivf: reusing the centroid distances saves exactly scores_time on those
+    saved = (s.loc["local-aware planner", "mean_ms"] - s.loc["local-aware, reuse distances", "mean_ms"]) / 1e3
+    n_far_test = 20
+    n_test = 60
+    assert saved == pytest.approx(1.5e-4 * n_far_test / n_test, rel=1e-6)
+    assert (s.estimator_ms >= 0).all()
+
+
+def test_generated_only_training_transfers_to_real():
+    from planner.evaluate import replay
+
+    df = fake_bench("a")
+    summary, _per_wl, _, _ = replay(df[df.kind == "real"], df[df.kind != "real"], 0.9, same_dataset=False)
+    s = summary.set_index("planner")
+    assert "reference: best per workload" not in s.index
+    assert s.loc["local-aware planner", "share_ge_target"] == 1.0  # real filter looks "near" -> post works
+
+
+def test_leave_one_dataset_out_table():
+    from planner.transfer import transfer_table
+
+    table = transfer_table({"a": fake_bench("a", seed=1), "b": fake_bench("b", seed=2)}, 0.9)
+    assert set(table.held_out) == {"a", "b"}
+    other = table[(table.trained_on == "other datasets") & (table.planner == "local-aware planner")]
+    assert len(other) == 2 and (other.share_ge_target == 1.0).all()
+    assert not ((table.trained_on == "other datasets") & (table.planner == "always pre-filter")).any()
+
+
+def test_true_local_selectivity_matches_a_direct_count(built):
+    from bench.runner import true_local_selectivity
+
+    ds, index, ev = built
+    flt = FILTERS[0]
+    mask = ev.mask(flt)
+    for q in ds.queries[:3]:
+        scores = index.centroid_scores(q)
+        probe = index.nearest_clusters(q, 10)
+        direct = mask[np.isin(index.assign, probe)].mean()
+        assert true_local_selectivity(index, mask, scores, 10) == pytest.approx(direct)

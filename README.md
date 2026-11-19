@@ -147,8 +147,13 @@ The single steps can also be run on their own:
 python -m bench.runner --dataset sift1m --queries 400
 python -m bench.summarize --dataset sift1m --split test
 python -m planner.evaluate --dataset sift1m
-python -m experiments.estimator_test --dataset sift1m   # estimated vs true local selectivity
+python -m experiments.estimator_test --dataset sift1m   # estimated vs true local selectivity, every workload
+python -m planner.transfer                              # leave-one-dataset-out: train on 4, test on the 5th
 ```
+
+The benchmark runs every workload of a dataset by default: the 15 generated ones and the real-label
+ones (GloVe word-frequency ranges, YFCC tag filters, YouTube-8M class filters). `planner.evaluate`
+also reports a planner trained only on generated workloads and tested on the real-label ones.
 
 ## Tech stack
 

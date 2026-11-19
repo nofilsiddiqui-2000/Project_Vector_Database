@@ -62,7 +62,8 @@ HNSW_M, HNSW_EF_CONSTRUCTION = 32, 200
 
 CONFIGS = ([("prefilter", 0)] + [("post", p) for p in K_PRIMES] + [("infilter", p) for p in EF_SEARCHES]
            + [("ivf_plain", p) for p in NPROBES] + [("ivf", p) for p in BUDGETS])
-COMMON = ["est_global", "est_local", "est_time", "prep_time", "est_fast_global", "est_fast_local", "est_fast_g_time", "est_fast_time", "n_match"]
+COMMON = ["est_global", "est_local", "est_time", "prep_time", "est_fast_global", "est_fast_local", "est_fast_g_time",
+          "est_fast_time", "scores_time", "true_local", "selectivity", "n_match"]
 MB = 1e6
 
 
@@ -118,13 +119,23 @@ def run_method(method, param, ctx, q, mask, ids, sel, flt):
 
 def planner_estimate(ivf, q, flt):
     """What the planner itself pays: a cheap global estimate (always), then the centroid distances and
-    a local estimate that looks at just the nprobe nearest clusters. Returns the two estimates and the
-    time of the global part and of the whole."""
+    a local estimate that looks at just the nprobe nearest clusters. Returns the two estimates, the time
+    of the global part, of the whole, and of the centroid distances alone (an IVF search the planner
+    picks can reuse those distances instead of computing them again)."""
     t0 = time.perf_counter()
     g = ivf.estimate_global_fast(flt)
     t1 = time.perf_counter()
-    local = ivf.local_selectivity_fast(flt, ivf.centroid_scores(q), NPROBE_ESTIMATE)
-    return g, local, t1 - t0, time.perf_counter() - t0
+    scores = ivf.centroid_scores(q)
+    t2 = time.perf_counter()
+    local = ivf.local_selectivity_fast(flt, scores, NPROBE_ESTIMATE)
+    return g, local, t1 - t0, time.perf_counter() - t0, t2 - t1
+
+
+def true_local_selectivity(ivf, mask, scores, nprobe=NPROBE_ESTIMATE):
+    """Exact share of matching vectors in the nprobe clusters nearest the query (what the estimate targets)."""
+    probe = ivf._nearest(scores, nprobe)
+    ids = np.concatenate([ivf.list_ids[ivf.list_bounds[c]:ivf.list_bounds[c + 1]] for c in probe])
+    return float(mask[ids].mean()) if len(ids) else 0.0
 
 
 def run_workload(name, ctx, n_queries, configs, repeats=3, warmup=5):
@@ -154,14 +165,14 @@ def run_workload(name, ctx, n_queries, configs, repeats=3, warmup=5):
         return queries[pos], mask, np.flatnonzero(mask), selectors[pos], filters[pos]
 
     # The planner's estimator, timed like a configuration.
-    est = np.zeros((n_queries, 4))  # global, local, global time, total time
-    est_times = np.zeros((repeats, n_queries, 2))
+    est = np.zeros((n_queries, 5))  # global, local, global time, total time, centroid-distance time
+    est_times = np.zeros((repeats, n_queries, 3))
     for rep in range(repeats):
         for pos in range(min(warmup, n_queries)) if rep == 0 else ():
             planner_estimate(ivf, queries[pos], filters[pos])
         for pos in range(n_queries):
-            g, local, tg, tt = planner_estimate(ivf, queries[pos], filters[pos])
-            est_times[rep, pos] = tg, tt
+            g, local, tg, tt, ts = planner_estimate(ivf, queries[pos], filters[pos])
+            est_times[rep, pos] = tg, tt, ts
             if rep == 0:
                 est[pos, :2] = g, local
     est[:, 2:] = np.median(est_times, axis=0)
@@ -194,12 +205,17 @@ def run_workload(name, ctx, n_queries, configs, repeats=3, warmup=5):
         prep_time = time.perf_counter() - t0
         est_local = ivf.local_selectivity(stats, scores, NPROBE_ESTIMATE)
         est_time = time.perf_counter() - t0
-        common = dict(workload=name, mode=w["mode"], target_selectivity=w["target_selectivity"], pos=pos,
+        # Real-label workloads have no near/random/far mode, and YFCC / YouTube-8M filters have no
+        # target selectivity (each query's own share of matches is in `selectivity`).
+        common = dict(workload=name, kind=w.get("kind", "generated"), mode=w.get("mode", "real"),
+                      target_selectivity=w.get("target_selectivity", np.nan), pos=pos,
                       query_id=w["query_ids"][pos], split="train" if pos % 2 == 0 else "test",
-                      n_match=int(n_match[pos]), est_global=stats.global_sel, est_local=est_local,
+                      n_match=int(n_match[pos]), selectivity=int(n_match[pos]) / ds.n,
+                      true_local=true_local_selectivity(ivf, mask, scores),
+                      est_global=stats.global_sel, est_local=est_local,
                       est_time=est_time, prep_time=prep_time,
                       est_fast_global=est[pos, 0], est_fast_local=est[pos, 1],
-                      est_fast_g_time=est[pos, 2], est_fast_time=est[pos, 3])
+                      est_fast_g_time=est[pos, 2], est_fast_time=est[pos, 3], scores_time=est[pos, 4])
         for cfg in configs:
             res, ndis = results[cfg][pos]
             found = res[res >= 0]
@@ -221,7 +237,7 @@ def main():
     parser.add_argument("--dataset", default="sift1m")
     parser.add_argument("--queries", type=int, default=400, help="queries per workload (half train, half test)")
     parser.add_argument("--nlist", type=int, default=1000)
-    parser.add_argument("--workloads", nargs="*", help="default: all generated workloads")
+    parser.add_argument("--workloads", nargs="*", help="default: all workloads (generated + real labels)")
     parser.add_argument("--methods", nargs="*", choices=sorted({m for m, _ in CONFIGS}),
                         help="only run (and replace) these methods; default: all")
     parser.add_argument("--repeats", type=int, default=3, help="time each search this many times, keep the median")
@@ -234,7 +250,7 @@ def main():
     ds = dsmod.load(args.dataset, mmap=args.mmap)
     out_dir = ROOT / "results" / "bench" / ds.name
     out_dir.mkdir(parents=True, exist_ok=True)
-    workloads = args.workloads or [w for w in list_workloads(ds) if w.startswith("gen_")]
+    workloads = args.workloads or list_workloads(ds)
     methods = set(args.methods) if args.methods else {m for m, _ in CONFIGS}
     configs = [(m, p) for m, p in CONFIGS if m in methods]
     (out_dir / "env.json").write_text(json.dumps(dict(env_info(ROOT), args=vars(args)), indent=1))

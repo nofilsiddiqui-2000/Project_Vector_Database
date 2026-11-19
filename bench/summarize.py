@@ -1,5 +1,5 @@
 """Summarize the benchmark tables: which method is fastest at recall >= 0.9, per workload, with its
-latency percentiles, plus the build time / size / memory of every index.
+latency percentiles; how accurate the selectivity estimates are; build time / size / memory.
 
 Run from the repo root:
     python -m bench.summarize --dataset sift1m
@@ -27,26 +27,54 @@ def load(dataset, split=None):
 
 
 def per_config(df):
-    """One row per workload / method / parameter: mean recall, QPS, latency percentiles (ms), distances."""
-    g = df.groupby(["mode", "target_selectivity", "method", "param"])
+    """One row per workload / method / parameter: mean recall, QPS, latency percentiles (ms), distances.
+    Real-label workloads have mode "real" and (YFCC, YouTube-8M) no target selectivity, so missing
+    values must not drop them from the grouping."""
+    if "workload" not in df:
+        df = df.assign(workload=df["mode"] + "_" + df["target_selectivity"].astype(str))
+    if "selectivity" not in df:
+        df = df.assign(selectivity=df["target_selectivity"])
+    g = df.groupby(["workload", "mode", "target_selectivity", "method", "param"], dropna=False)
     return g.agg(recall=("recall", "mean"), qps=("time", lambda t: len(t) / t.sum()),
                  p50_ms=("time", lambda t: t.quantile(0.50) * 1e3),
                  p95_ms=("time", lambda t: t.quantile(0.95) * 1e3),
                  p99_ms=("time", lambda t: t.quantile(0.99) * 1e3),
-                 ndis=("ndis", "mean"), n_queries=("time", "size")).reset_index()
+                 ndis=("ndis", "mean"), n_queries=("time", "size"),
+                 selectivity=("selectivity", "mean")).reset_index()
 
 
 def best_per_workload(cfg):
     """The fastest configuration (highest QPS) whose mean recall reaches the target, per workload."""
     ok = cfg[cfg.recall >= TARGET_RECALL]
-    return ok.loc[ok.groupby(["mode", "target_selectivity"]).qps.idxmax()]
+    return ok.loc[ok.groupby("workload").qps.idxmax()]
 
 
 def winners(cfg):
+    """Generated workloads: selectivity x near/random/far grid of the fastest configurations."""
+    cfg = cfg[cfg["mode"].isin(MODES)]
     best = best_per_workload(cfg)
     best = best.assign(cell=best.method + "(" + best.param.astype(str) + ") " + best.qps.round().astype(int).astype(str))
     table = best.pivot(index="target_selectivity", columns="mode", values="cell")
-    return table.reindex(columns=MODES).sort_index(ascending=False).astype(object).fillna("none reaches target")
+    table = table.reindex(index=sorted(cfg.target_selectivity.unique(), reverse=True), columns=MODES)
+    return table.astype(object).fillna("none reaches target")
+
+
+def estimator_accuracy(df):
+    """Per workload: estimated vs exact local selectivity (10 nearest clusters), and the global estimate."""
+    q = df.drop_duplicates(["workload", "pos"])
+    if "true_local" not in q:
+        return None
+
+    def stats(g):
+        err = (g.est_fast_local - g.true_local).abs()
+        varies = g.true_local.std() > 0 and g.est_fast_local.std() > 0
+        return pd.Series({"sel_true": g.selectivity.mean(), "global_est": g.est_fast_global.mean(),
+                          "local_true": g.true_local.median(), "local_est": g.est_fast_local.median(),
+                          "median_abs_err": err.median(), "p90_abs_err": err.quantile(0.9),
+                          "corr": g.est_fast_local.corr(g.true_local) if varies else float("nan")})
+
+    cols = ["selectivity", "est_fast_global", "est_fast_local", "true_local"]
+    return q.groupby("workload")[cols].apply(stats)
 
 
 def build_table(dataset):
@@ -77,18 +105,27 @@ def main():
     df = load(args.dataset, args.split)
     cfg = per_config(df)
 
-    print(f"Fastest configuration with mean recall >= {TARGET_RECALL} (QPS after the name)\n")
-    print(winners(cfg).to_string())
+    if cfg["mode"].isin(MODES).any():
+        print(f"Generated workloads: fastest configuration with mean recall >= {TARGET_RECALL} (QPS after the name)\n")
+        print(winners(cfg).to_string())
 
-    print("\nThe same winners with their recall and latency (ms):\n")
-    best = best_per_workload(cfg).sort_values(["target_selectivity", "mode"], ascending=[False, True])
-    cols = ["target_selectivity", "mode", "method", "param", "recall", "qps", "p50_ms", "p95_ms", "p99_ms", "ndis"]
-    print(best[cols].round({"recall": 3, "qps": 0, "p50_ms": 3, "p95_ms": 3, "p99_ms": 3, "ndis": 0}).to_string(index=False))
+    print("\nWinners per workload with recall and latency (ms); sel = mean share of matching vectors:\n")
+    best = best_per_workload(cfg).sort_values(["mode", "target_selectivity"], ascending=[True, False])
+    cols = ["workload", "selectivity", "method", "param", "recall", "qps", "p50_ms", "p95_ms", "p99_ms", "ndis"]
+    rounding = {"selectivity": 5, "recall": 3, "qps": 0, "p50_ms": 3, "p95_ms": 3, "p99_ms": 3, "ndis": 0}
+    print(best[cols].round(rounding).rename(columns={"selectivity": "sel"}).to_string(index=False))
+    missing = sorted(set(cfg.workload) - set(best.workload))
+    if missing:
+        print(f"(no configuration reaches recall {TARGET_RECALL} on: {', '.join(missing)})")
 
     print("\nBest QPS reaching the target, per method (blank = never reaches it):\n")
     ok = cfg[cfg.recall >= TARGET_RECALL]
-    by_method = ok.groupby(["mode", "target_selectivity", "method"]).qps.max().round().astype(int).unstack("method")
-    print(by_method.reindex(MODES, level="mode").sort_index(level=[0, 1], ascending=[True, False]).to_string())
+    print(ok.groupby(["workload", "method"]).qps.max().round().astype(int).unstack("method").to_string())
+
+    acc = estimator_accuracy(df)
+    if acc is not None:
+        print("\nEstimator accuracy (local = share of matches among the vectors of the 10 nearest clusters):\n")
+        print(acc.round(5).to_string())
 
     per_query = df.drop_duplicates(["workload", "pos"])
     est = per_query["est_fast_time"] if "est_fast_time" in per_query else per_query["est_time"]
