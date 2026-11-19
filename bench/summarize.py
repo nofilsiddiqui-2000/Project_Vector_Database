@@ -60,7 +60,7 @@ def build_table(dataset):
         ("plain IVF (centroids + lists)", ivf["build_s"], ivf["plain_ivf_size_mb"]),
         ("filter-aware IVF: + summaries", None, ivf["size_mb"]["summaries"]),
         ("filter-aware IVF: + cache", None, ivf["size_mb"]["cache"]),
-        ("pre-filter (flat copy of vectors)", None, b["prefilter"]["flat_index_mb"]),
+        ("pre-filter (shares HNSW's vectors)", None, b["prefilter"].get("extra_mb", b["prefilter"].get("flat_index_mb"))),
     ]
     t = pd.DataFrame(rows, columns=["structure", "build_s", "size_mb"])
     mem = ", ".join(f"{k} {v:.0f}" for k, v in b["memory_mb"].items())

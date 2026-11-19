@@ -6,6 +6,9 @@ The global selectivity is the same fraction over the whole database.
 
 Summaries kept per cluster:
   categorical attribute -> how many vectors carry each label value
+                           dense  [nlist x n_values] table when it is small enough;
+                           sparse (only the labels that occur in a cluster) when the attribute has
+                           many values, e.g. the 200K YFCC tags (a dense table would need 200M cells)
   numeric attribute     -> an equal-frequency histogram (counts per value range)
 
 Typical use for one query (the work in `prepare` is done once and shared):
@@ -22,7 +25,7 @@ import numpy as np
 
 from data.dataset import Categorical
 
-MAX_DENSE_CELLS = 10_000_000  # nlist * n_values above this needs a sparse summary (later)
+MAX_DENSE_CELLS = 10_000_000  # nlist * n_values above this -> sparse label counts
 
 
 @dataclass
@@ -35,10 +38,11 @@ class FilterStats:
 
 
 class FilterAwareIVF:
-    def __init__(self, nlist=1000, n_bins=64, seed=0):
+    def __init__(self, nlist=1000, n_bins=64, seed=0, max_dense_cells=MAX_DENSE_CELLS):
         self.nlist = nlist
         self.n_bins = n_bins
         self.seed = seed
+        self.max_dense_cells = max_dense_cells
 
     # ------------------------------------------------------------------ build
 
@@ -67,7 +71,8 @@ class FilterAwareIVF:
         self.list_ids = np.argsort(self.assign, kind="stable")
         self.list_bounds = np.concatenate([[0], np.cumsum(self.sizes)])
 
-        self.cat_counts = {}    # attr -> int array [nlist, n_values]
+        self.cat_counts = {}    # attr -> int array [nlist, n_values]          (dense attributes)
+        self.sparse_counts = {} # attr -> (indptr [n_values+1], cluster ids, counts), label-major (sparse)
         self.single_label = {}  # attr -> True if every vector has exactly one label value
         self.num_hist = {}      # attr -> (bin edges [nb+1], cumulative counts [nb+1, nlist])
         self._derived = {}      # lazily built float32 matrices used to answer clauses fast
@@ -85,13 +90,32 @@ class FilterAwareIVF:
         return self
 
     def _summarize_categorical(self, name, cat):
-        if self.nlist * cat.n_values > MAX_DENSE_CELLS:
-            raise NotImplementedError(f"'{name}' has too many label values for a dense summary")
         rows = np.repeat(np.arange(len(cat.indptr) - 1), np.diff(cat.indptr))
-        cell = self.assign[rows].astype(np.int64) * cat.n_values + cat.indices
-        counts = np.bincount(cell, minlength=self.nlist * cat.n_values)
-        self.cat_counts[name] = counts.reshape(self.nlist, cat.n_values).astype(np.int32)
         self.single_label[name] = bool((np.diff(cat.indptr) == 1).all())
+        if self.nlist * cat.n_values <= self.max_dense_cells:
+            cell = self.assign[rows].astype(np.int64) * cat.n_values + cat.indices
+            counts = np.bincount(cell, minlength=self.nlist * cat.n_values)
+            self.cat_counts[name] = counts.reshape(self.nlist, cat.n_values).astype(np.int32)
+            return
+        # Sparse: one entry per (label, cluster) pair that actually occurs, sorted by label, so the
+        # clusters holding label v are clusters[indptr[v]:indptr[v + 1]].
+        key = cat.indices.astype(np.int64) * self.nlist + self.assign[rows]
+        key, counts = np.unique(key, return_counts=True)
+        labels = key // self.nlist
+        indptr = np.concatenate([[0], np.cumsum(np.bincount(labels, minlength=cat.n_values))]).astype(np.int64)
+        self.sparse_counts[name] = (indptr, (key % self.nlist).astype(np.int32), counts.astype(np.int32))
+        self.glob_counts[name] = np.bincount(cat.indices, minlength=cat.n_values).astype(np.float64)
+
+    def label_counts(self, attr, values, sl=slice(None)):
+        """Per cluster: how many vectors carry each of `values`. float64 array [clusters, len(values)]."""
+        if attr in self.cat_counts:
+            return self.cat_counts[attr][sl][:, values].astype(np.float64)
+        indptr, clusters, counts = self.sparse_counts[attr]
+        out = np.zeros((self.nlist, len(values)))
+        for j, v in enumerate(values):
+            a, b = indptr[v], indptr[v + 1]
+            out[clusters[a:b], j] = counts[a:b]
+        return out[sl]
 
     def _summarize_numeric(self, name, x):
         edges = np.unique(np.quantile(x, np.linspace(0, 1, self.n_bins + 1)))
@@ -130,6 +154,7 @@ class FilterAwareIVF:
         cache      float32 matrices derived from the summaries on first use (to answer clauses fast)
         """
         summaries = sum(c.nbytes for c in self.cat_counts.values())
+        summaries += sum(a.nbytes + b.nbytes + c.nbytes for a, b, c in self.sparse_counts.values())
         summaries += sum(e.nbytes + c.nbytes for e, c in self.num_hist.values())
         summaries += sum(c.nbytes for c in self.glob_counts.values())
         summaries += sum(c.nbytes for c in self.glob_cum.values())
@@ -225,6 +250,9 @@ class FilterAwareIVF:
         sizes = self.sizes_f[sl]
         if c["op"] == "range":
             matches = self._cdf(attr, c["hi"], sl) - self._cdf(attr, c["lo"], sl)
+        elif attr in self.sparse_counts:
+            # Sparse attribute: read only the columns of the labels the clause names (same rules as below).
+            matches = self._column_clause_matches(c, sl, sizes)
         else:
             n_values = self.cat_counts[attr].shape[1]
             indicator = np.zeros(n_values, dtype=np.float32)
@@ -240,6 +268,21 @@ class FilterAwareIVF:
             else:
                 raise ValueError(f"unknown op {c['op']}")
         return np.clip(matches / np.maximum(sizes, 1), 0.0, 1.0)
+
+    def _column_clause_matches(self, c, sl, sizes):
+        """Expected matches per cluster for a label clause, from the columns of the labels it names."""
+        values = np.atleast_1d(np.asarray(c["values"], dtype=np.int64))
+        counts = self.label_counts(c["attr"], values, sl)
+        p = np.clip(counts / np.maximum(sizes, 1)[:, None], 0.0, 1.0)
+        if c["op"] == "any":
+            if self.single_label[c["attr"]]:
+                return counts.sum(axis=1)
+            return (1.0 - np.prod(1.0 - p, axis=1)) * sizes
+        if c["op"] == "all":
+            matches = np.prod(p, axis=1) * sizes
+            matches[(counts == 0).any(axis=1)] = 0.0  # a missing label: no match possible
+            return matches
+        raise ValueError(f"unknown op {c['op']}")
 
     def _cdf(self, attr, v, sl=slice(None)):
         """Per cluster: estimated number of vectors whose value is <= v."""

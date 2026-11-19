@@ -89,6 +89,18 @@ def load_or_build_hnsw(ds, rebuild=False):
     return index, info
 
 
+def shared_vectors(hnsw, ds):
+    """The HNSW index stores every vector in its own flat index. Returns (that flat index, a NumPy view
+    of its vectors, no copy), after checking the view against the loaded vectors. Using the view
+    everywhere keeps ONE copy of the vectors in memory (4 GB for YouTube-8M) instead of three."""
+    flat = faiss.downcast_index(hnsw.storage)
+    view = faiss.rev_swig_ptr(flat.get_xb(), flat.ntotal * flat.d).reshape(flat.ntotal, flat.d)
+    check = np.random.default_rng(0).choice(ds.n, size=min(1000, ds.n), replace=False)
+    if view.shape != ds.base.shape or not np.array_equal(view[check], np.asarray(ds.base[check], dtype=np.float32)):
+        raise SystemExit(f"the cached HNSW index does not hold {ds.name}'s vectors; rerun with --rebuild-hnsw")
+    return flat, view
+
+
 def run_method(method, param, ctx, q, mask, ids, sel, flt):
     """Runs one search for one query. Returns (result ids, distance computations)."""
     if method == "prefilter":
@@ -230,6 +242,8 @@ def main():
     # Build every index with all CPU threads, recording time, size and memory as we go.
     mem = {"after_load_mb": rss() / MB}
     hnsw, hnsw_info = load_or_build_hnsw(ds, rebuild=args.rebuild_hnsw)  # the biggest allocation goes first
+    flat, base = shared_vectors(hnsw, ds)
+    ds.base = base  # drop the loaded copy; from here on every method reads HNSW's copy
     mem["after_hnsw_mb"] = rss() / MB
     ivf_threads = faiss.omp_get_max_threads()
     t0 = time.perf_counter()
@@ -237,8 +251,7 @@ def main():
     ivf_build_s = time.perf_counter() - t0
     print(f"Built filter-aware IVF in {ivf_build_s:.1f}s", flush=True)
     mem["after_ivf_mb"] = rss() / MB
-    base = np.ascontiguousarray(ds.base, dtype=np.float32)
-    pre = PreFilter(base) if "prefilter" in methods else None
+    pre = PreFilter(base, flat=flat) if "prefilter" in methods else None
     mem["after_prefilter_mb"] = rss() / MB
 
     def write_build_info():
@@ -250,7 +263,7 @@ def main():
             "ivf": {"nlist": args.nlist, "build_s": round(ivf_build_s, 2), "build_threads": ivf_threads,
                     "size_mb": parts, "plain_ivf_size_mb": round(parts["centroids"] + parts["lists"], 3),
                     "filter_aware_extra_mb": round(parts["summaries"] + parts["cache"], 3)},
-            "prefilter": {"flat_index_mb": round(pre.flat.ntotal * pre.flat.d * 4 / MB, 2) if pre else None},
+            "prefilter": {"extra_mb": 0.0, "note": "searches the HNSW index's own copy of the vectors"},
             "memory_mb": {k: round(v, 1) for k, v in mem.items()} | {"peak": round(peak_rss() / MB, 1)},
         }
         (out_dir / "build.json").write_text(json.dumps(info, indent=1))

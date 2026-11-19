@@ -14,12 +14,17 @@ SCAN_FRACTION = 0.01  # from this share of matching vectors on, scanning beats g
 
 
 class PreFilter:
-    def __init__(self, base, scan_fraction=SCAN_FRACTION):
+    def __init__(self, base, scan_fraction=SCAN_FRACTION, flat=None):
+        """`flat`: an existing IndexFlatL2 over the same vectors (e.g. the storage of an HNSW index),
+        so the vectors are not copied a second time. Without it, a new flat index is built."""
         self.base = base
         self.n = len(base)
         self.scan_fraction = scan_fraction
-        self.flat = faiss.IndexFlatL2(base.shape[1])
-        self.flat.add(np.ascontiguousarray(base, dtype=np.float32))
+        if flat is None:
+            flat = faiss.IndexFlatL2(base.shape[1])
+            flat.add(np.ascontiguousarray(base, dtype=np.float32))
+        assert flat.ntotal == self.n and flat.d == base.shape[1]
+        self.flat = flat
         self.scan_works = True
 
     def search(self, query, ids, selector, k):

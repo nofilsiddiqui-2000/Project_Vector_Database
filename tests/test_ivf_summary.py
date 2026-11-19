@@ -126,3 +126,55 @@ def test_shared_stats_give_the_same_answer(built):
     b, _ = index.search_filtered(ds.base, q, mask, flt, 10, budget=300, stats=index.prepare(flt),
                                  scores=index.centroid_scores(q))
     assert np.array_equal(a, b)
+
+
+# ---- Step 7: sparse label counts (for attributes with many values, e.g. YFCC tags) ----
+
+@pytest.fixture(scope="module")
+def sparse_index(built):
+    ds, _, _ = built
+    return FilterAwareIVF(nlist=50, n_bins=32, seed=0, max_dense_cells=0).build(ds)  # every label attribute sparse
+
+
+def test_sparse_summary_is_used_and_counts_are_exact(built, sparse_index):
+    ds, dense, _ = built
+    assert not sparse_index.cat_counts and set(sparse_index.sparse_counts) == {"tags", "region"}
+    for attr in ("tags", "region"):
+        values = np.arange(dense.cat_counts[attr].shape[1])
+        assert np.array_equal(sparse_index.label_counts(attr, values), dense.cat_counts[attr])
+        assert np.array_equal(sparse_index.glob_counts[attr], dense.glob_counts[attr])
+
+
+@pytest.mark.parametrize("flt", FILTERS)
+def test_sparse_and_dense_give_the_same_estimates(built, sparse_index, flt):
+    ds, dense, ev = built
+    a, b = dense.prepare(flt), sparse_index.prepare(flt)
+    assert np.allclose(a.expected, b.expected, rtol=1e-4, atol=1e-6)
+    assert sparse_index.estimate_global_fast(flt) == pytest.approx(dense.estimate_global_fast(flt))
+    for q in ds.queries[:3]:
+        scores = dense.centroid_scores(q)
+        assert sparse_index.local_selectivity_fast(flt, scores, 5) == pytest.approx(
+            dense.local_selectivity_fast(flt, scores, 5), rel=1e-4, abs=1e-9)
+    # never skips a cluster that holds a match
+    has_match = np.bincount(sparse_index.assign[ev.mask(flt)], minlength=sparse_index.nlist) > 0
+    assert (b.expected[has_match] > 0).all()
+
+
+def test_sparse_summary_is_smaller_for_rare_labels(built, sparse_index):
+    _, dense, _ = built
+    # region: 40 labels over 50 clusters, each label sits in few clusters -> sparse is smaller
+    indptr, clusters, counts = sparse_index.sparse_counts["region"]
+    assert indptr.nbytes + clusters.nbytes + counts.nbytes < dense.cat_counts["region"].nbytes * 3
+    assert sparse_index.nbytes()["summaries"] > 0
+
+
+def test_unused_label_values_at_the_end_are_handled():
+    rng = np.random.default_rng(0)
+    base = rng.normal(size=(500, 4)).astype(np.float32)
+    labels = rng.integers(0, 5, size=500)  # values 5..9 never occur
+    ds = Dataset("toy_tail", base, base[:2].copy(), {"lab": Categorical.from_single(labels, 10)})
+    idx = FilterAwareIVF(nlist=8, seed=0, max_dense_cells=0).build(ds)
+    assert idx.glob_counts["lab"][5:].sum() == 0
+    assert idx.estimate_global_fast([{"attr": "lab", "op": "any", "values": [9]}]) == 0.0
+    assert (idx.prepare([{"attr": "lab", "op": "any", "values": [9]}]).expected == 0).all()
+

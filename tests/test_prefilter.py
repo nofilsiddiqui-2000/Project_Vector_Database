@@ -44,3 +44,33 @@ def test_prefilter_with_no_matches(data):
 
 def test_faiss_flat_selector_search_is_available():
     assert hasattr(faiss, "SearchParameters") and hasattr(faiss, "IndexFlatL2")
+
+
+def test_prefilter_on_a_shared_hnsw_storage_is_exact(data):
+    """The runner gives pre-filter the HNSW index's own flat copy of the vectors (no second copy)."""
+    from bench.runner import shared_vectors
+    from data.dataset import Dataset
+
+    base, queries = data
+    hnsw = faiss.IndexHNSWFlat(base.shape[1], 16)
+    hnsw.add(base)
+    flat, view = shared_vectors(hnsw, Dataset("toy_share", base, queries, {}))
+    assert np.array_equal(view, base) and not view.flags["OWNDATA"]
+    rng = np.random.default_rng(2)
+    mask = rng.random(len(base)) < 0.3
+    ids, sel = np.flatnonzero(mask), bitmap_selector(mask)
+    pre = PreFilter(view, flat=flat)
+    for q in queries[:5]:
+        found, _ = pre.search(q, ids, sel, 10)
+        assert np.allclose(np.sort(((base[found] - q) ** 2).sum(axis=1)), exact(base, q, ids, 10), rtol=1e-4)
+
+
+def test_shared_vectors_refuses_a_mismatched_index(data):
+    from bench.runner import shared_vectors
+    from data.dataset import Dataset
+
+    base, queries = data
+    hnsw = faiss.IndexHNSWFlat(base.shape[1], 16)
+    hnsw.add(base[::-1].copy())  # same vectors, different order
+    with pytest.raises(SystemExit):
+        shared_vectors(hnsw, Dataset("toy_bad", base, queries, {}))
