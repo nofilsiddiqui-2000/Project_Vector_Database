@@ -178,3 +178,29 @@ def test_unused_label_values_at_the_end_are_handled():
     assert idx.estimate_global_fast([{"attr": "lab", "op": "any", "values": [9]}]) == 0.0
     assert (idx.prepare([{"attr": "lab", "op": "any", "values": [9]}]).expected == 0).all()
 
+
+
+@pytest.mark.parametrize("flt", FILTERS)
+def test_faiss_scan_equals_numpy_scan(built, flt):
+    """The C++ scan (FAISS IVF lists, filter as an IDSelector) returns the same neighbours and the same
+    number of distance computations as a plain NumPy scan of the same clusters."""
+    ds, index, ev = built
+    assert index.faiss_ivf is not None and index.faiss_ivf.ntotal == ds.n
+    mask = ev.mask(flt)
+    for i in range(5):
+        q = ds.queries[i]
+        for probe in (index.nearest_clusters(q, 3), index.nearest_clusters(q, 20), np.array([7, 2, 41])):
+            ids_c, ndis_c = index._scan_faiss(q, mask, probe, 10)
+            ids_n, ndis_n = index._scan_numpy(ds.base, q, mask, probe, 10)
+            assert ndis_c == ndis_n
+            assert np.allclose(distances(ds.base, q, ids_c), distances(ds.base, q, ids_n), rtol=1e-4)
+            assert mask[ids_c[ids_c >= 0]].all()
+
+
+def test_index_without_vectors_falls_back_to_numpy(built):
+    ds, _, ev = built
+    small = FilterAwareIVF(nlist=50, n_bins=32, seed=0).build(ds, store_vectors=False)
+    assert small.faiss_ivf is None and small.nbytes()["inverted_lists"] == 0
+    mask = ev.mask(FILTERS[0])
+    ids, ndis = small.search_plain(ds.base, ds.queries[0], mask, 10, nprobe=small.nlist)
+    assert ndis == mask.sum() and mask[ids].all()

@@ -46,8 +46,14 @@ class FilterAwareIVF:
 
     # ------------------------------------------------------------------ build
 
-    def build(self, ds, train_size=200_000):
-        """Cluster the base vectors, then summarize every attribute per cluster."""
+    def build(self, ds, train_size=200_000, store_vectors=True):
+        """Cluster the base vectors, then summarize every attribute per cluster.
+
+        store_vectors: also keep the vectors in a FAISS IndexIVFFlat (each cluster's vectors stored
+        next to each other, scanned in C++), filled with OUR cluster assignment so the inverted lists
+        match the summaries exactly. This is how a real IVF index answers queries; without it the
+        searches fall back to a slower NumPy scan (fine for small tests).
+        """
         base = ds.base
         self.n, d = base.shape
 
@@ -70,6 +76,18 @@ class FilterAwareIVF:
         # Inverted lists: the ids of the vectors in cluster c are list_ids[bounds[c]:bounds[c + 1]].
         self.list_ids = np.argsort(self.assign, kind="stable")
         self.list_bounds = np.concatenate([[0], np.cumsum(self.sizes)])
+
+        self.faiss_ivf = None
+        if store_vectors:
+            self._quantizer = faiss.IndexFlatL2(d)  # kept alive: the IVF index only points to it
+            self._quantizer.add(self.centroids)
+            self.faiss_ivf = faiss.IndexIVFFlat(self._quantizer, d, self.nlist)
+            self.faiss_ivf.is_trained = True
+            for c0 in range(0, self.n, 200_000):
+                x = np.ascontiguousarray(base[c0:c0 + 200_000], dtype=np.float32)
+                ids = np.arange(c0, c0 + len(x), dtype=np.int64)
+                lists = np.ascontiguousarray(self.assign[c0:c0 + len(x)], dtype=np.int64)
+                self.faiss_ivf.add_core(len(x), faiss.swig_ptr(x), faiss.swig_ptr(ids), faiss.swig_ptr(lists))
 
         self.cat_counts = {}    # attr -> int array [nlist, n_values]          (dense attributes)
         self.sparse_counts = {} # attr -> (indptr [n_values+1], cluster ids, counts), label-major (sparse)
@@ -146,12 +164,15 @@ class FilterAwareIVF:
     # ------------------------------------------------------------------ size
 
     def nbytes(self):
-        """Memory used by each part of the index, in bytes (the base vectors are not counted).
+        """Memory used by each part of the index, in bytes.
 
-        centroids  k-means centroids (+ their squared norms)
-        lists      inverted lists: which vectors are in which cluster (plain IVF needs these too)
-        summaries  our addition: per-cluster label counts and histograms, plus whole-database totals
-        cache      float32 matrices derived from the summaries on first use (to answer clauses fast)
+        centroids       k-means centroids (+ their squared norms)
+        inverted_lists  FAISS IVF lists: every vector (float32) and its id, stored cluster by cluster
+                        (plain IVF needs exactly this too)
+        summaries       our addition: per-cluster label counts and histograms, plus whole-database totals
+        cache           float32 matrices derived from the summaries on first use (to answer clauses fast)
+        bookkeeping     NumPy copies of the cluster assignment, used for analysis (exact local
+                        selectivity) and the NumPy fallback; a production index would not need them
         """
         summaries = sum(c.nbytes for c in self.cat_counts.values())
         summaries += sum(a.nbytes + b.nbytes + c.nbytes for a, b, c in self.sparse_counts.values())
@@ -160,8 +181,9 @@ class FilterAwareIVF:
         summaries += sum(c.nbytes for c in self.glob_cum.values())
         return {
             "centroids": int(self.centroids.nbytes + self.c2.nbytes),
-            "lists": int(self.assign.nbytes + self.list_ids.nbytes + self.list_bounds.nbytes
-                         + self.sizes.nbytes + self.sizes_f.nbytes),
+            "inverted_lists": int(self.faiss_ivf.ntotal * (self.faiss_ivf.d * 4 + 8)) if self.faiss_ivf else 0,
+            "bookkeeping": int(self.assign.nbytes + self.list_ids.nbytes + self.list_bounds.nbytes
+                               + self.sizes.nbytes + self.sizes_f.nbytes),
             "summaries": int(summaries),
             "cache": int(sum(m.nbytes for m in self._derived.values())),
         }
@@ -297,7 +319,7 @@ class FilterAwareIVF:
 
     # ----------------------------------------------------------------- search
 
-    def search_filtered(self, base, query, mask, flt, k, budget, stats=None, scores=None):
+    def search_filtered(self, base, query, mask, flt, k, budget, stats=None, scores=None, sel=None):
         """Filter-aware IVF search. Returns (ids [k], number of distance computations).
 
         Visit the clusters nearest to the query, but skip those the summaries say hold no matches,
@@ -312,14 +334,40 @@ class FilterAwareIVF:
         if len(order) == 0:
             return np.full(k, -1, dtype=np.int64), 0
         stop = int(np.searchsorted(np.cumsum(stats.expected[order]), budget)) + 1
-        return self._scan(base, query, mask, order[:stop], k)
+        return self._scan(base, query, mask, order[:stop], k, sel)
 
-    def search_plain(self, base, query, mask, k, nprobe, scores=None):
+    def search_plain(self, base, query, mask, k, nprobe, scores=None, sel=None):
         """Standard IVF filtering (no summaries): scan the nprobe nearest clusters, keep matches."""
         scores = self.centroid_scores(query) if scores is None else scores
-        return self._scan(base, query, mask, self._nearest(scores, nprobe), k)
+        return self._scan(base, query, mask, self._nearest(scores, nprobe), k, sel)
 
-    def _scan(self, base, query, mask, probe, k):
+    def _scan(self, base, query, mask, probe, k, sel=None):
+        """Scan the given clusters, computing distances only for vectors that pass the filter.
+        `sel`: a FAISS IDSelector for the filter (built from `mask` if not given)."""
+        if self.faiss_ivf is not None:
+            return self._scan_faiss(query, mask, probe, k, sel)
+        return self._scan_numpy(base, query, mask, probe, k)
+
+    def _scan_faiss(self, query, mask, probe, k, sel=None):
+        """FAISS C++ scan of exactly the clusters in `probe`, with the filter as an IDSelector:
+        a vector's distance is computed only if it matches. Returns (ids [k], distances computed)."""
+        out = np.full((1, k), -1, dtype=np.int64)
+        if len(probe) == 0:
+            return out[0], 0
+        if sel is None:
+            bits = np.packbits(mask, bitorder="little")
+            sel = faiss.IDSelectorBitmap(len(mask), faiss.swig_ptr(bits))
+        q = np.ascontiguousarray(query[None, :], dtype=np.float32)
+        lists = np.ascontiguousarray(probe, dtype=np.int64)[None, :]
+        dq = np.zeros(lists.shape, dtype=np.float32)  # centroid distances: not used by IndexIVFFlat (L2)
+        dist = np.empty((1, k), dtype=np.float32)
+        params = faiss.SearchParametersIVF(sel=sel, nprobe=lists.shape[1], max_codes=0)
+        faiss.cvar.indexIVF_stats.reset()
+        self.faiss_ivf.search_preassigned_c(1, faiss.swig_ptr(q), k, faiss.swig_ptr(lists), faiss.swig_ptr(dq),
+                                            faiss.swig_ptr(dist), faiss.swig_ptr(out), False, params)
+        return out[0], int(faiss.cvar.indexIVF_stats.ndis)
+
+    def _scan_numpy(self, base, query, mask, probe, k):
         out = np.full(k, -1, dtype=np.int64)
         cand = np.concatenate([self.list_ids[self.list_bounds[c]:self.list_bounds[c + 1]] for c in probe])
         cand = cand[mask[cand]]

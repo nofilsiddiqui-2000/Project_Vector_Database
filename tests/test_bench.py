@@ -59,9 +59,10 @@ def ivf():
 
 def test_index_size_parts(ivf):
     parts = ivf.nbytes()
-    assert set(parts) == {"centroids", "lists", "summaries", "cache"}
+    assert set(parts) == {"centroids", "inverted_lists", "summaries", "cache", "bookkeeping"}
     assert parts["centroids"] == 25 * 8 * 4 + 25 * 4
-    assert parts["lists"] > 0 and parts["summaries"] > 0
+    assert parts["inverted_lists"] == 5_000 * (8 * 4 + 8)  # every vector + its id
+    assert parts["bookkeeping"] > 0 and parts["summaries"] > 0
     # label counts alone: 25 clusters x (6 tags + 20 regions) int32
     assert parts["summaries"] >= 25 * (6 + 20) * 4
     before = parts["cache"]

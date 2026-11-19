@@ -85,7 +85,7 @@ def build_table(dataset):
     ivf = b["ivf"]
     rows = [
         ("HNSW (vectors + graph)", b["hnsw"].get("build_s"), b["hnsw"]["size_mb"]),
-        ("plain IVF (centroids + lists)", ivf["build_s"], ivf["plain_ivf_size_mb"]),
+        ("IVF (centroids + lists with the vectors)", ivf["build_s"], ivf["plain_ivf_size_mb"]),
         ("filter-aware IVF: + summaries", None, ivf["size_mb"]["summaries"]),
         ("filter-aware IVF: + cache", None, ivf["size_mb"]["cache"]),
         ("pre-filter (shares HNSW's vectors)", None, b["prefilter"].get("extra_mb", b["prefilter"].get("flat_index_mb"))),

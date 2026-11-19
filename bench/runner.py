@@ -113,8 +113,8 @@ def run_method(method, param, ctx, q, mask, ids, sel, flt):
         res, ndis = hnsw_infilter_search(ctx["hnsw"], q[None, :], mask, K, param, sel=sel)
         return res[0], ndis
     if method == "ivf_plain":
-        return ctx["ivf"].search_plain(ctx["base"], q, mask, K, param)
-    return ctx["ivf"].search_filtered(ctx["base"], q, mask, flt, K, param)  # computes its own filter stats
+        return ctx["ivf"].search_plain(ctx["base"], q, mask, K, param, sel=sel)
+    return ctx["ivf"].search_filtered(ctx["base"], q, mask, flt, K, param, sel=sel)  # computes its own filter stats
 
 
 def planner_estimate(ivf, q, flt):
@@ -277,7 +277,7 @@ def main():
             "base_vectors_mb": round(ds.n * ds.base.shape[1] * 4 / MB, 2),
             "hnsw": hnsw_info,
             "ivf": {"nlist": args.nlist, "build_s": round(ivf_build_s, 2), "build_threads": ivf_threads,
-                    "size_mb": parts, "plain_ivf_size_mb": round(parts["centroids"] + parts["lists"], 3),
+                    "size_mb": parts, "plain_ivf_size_mb": round(parts["centroids"] + parts["inverted_lists"], 3),
                     "filter_aware_extra_mb": round(parts["summaries"] + parts["cache"], 3)},
             "prefilter": {"extra_mb": 0.0, "note": "searches the HNSW index's own copy of the vectors"},
             "memory_mb": {k: round(v, 1) for k, v in mem.items()} | {"peak": round(peak_rss() / MB, 1)},
