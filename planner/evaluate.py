@@ -121,16 +121,26 @@ def replay(test_df, train_df, target, same_dataset=True, min_share=None, configs
     short = {"always pre-filter": "prefilter", "best single configuration": "single", "global-only planner": "global",
              "local-aware planner": "local", "local-aware, reuse distances": "local+reuse",
              "reference: best per workload": "wl-best", "reference: per-query oracle": "oracle"}
-    out = []
+    out = []  # one row per (workload, planner), test queries only
     for wname, idx in Q[test].groupby(level="workload").indices.items():
         r = np.flatnonzero(test)[idx]
-        row = {"workload": wname, "sel": Q.selectivity.to_numpy()[r].mean() if "selectivity" in Q else np.nan}
+        sel = Q.selectivity.to_numpy()[r].mean() if "selectivity" in Q else np.nan
         for name, sh in short.items():
             if name in per:
                 rec, tim = per[name]
-                row[sh] = f"{rec[r].mean():.2f} / {1 / tim[r].mean():.0f}"
-        out.append(row)
-    return summary, pd.DataFrame(out).sort_values("sel", ascending=False), planner, global_only
+                out.append({"workload": wname, "sel": sel, "planner": name, "short": sh,
+                            "mean_recall": rec[r].mean(), "share_ge_target": (rec[r] >= target).mean(),
+                            "mean_ms": tim[r].mean() * 1e3})
+    return summary, pd.DataFrame(out), planner, global_only
+
+
+def per_workload_text(per_workload):
+    """The per-workload table as printed: one row per workload, 'mean recall / QPS' per planner."""
+    p = per_workload.assign(cell=[f"{r:.2f} / {1e3 / t:.0f}" for r, t in
+                                  zip(per_workload.mean_recall, per_workload.mean_ms)])
+    order = list(dict.fromkeys(p.short))
+    table = p.pivot(index=["workload", "sel"], columns="short", values="cell")[order].reset_index()
+    return table.sort_values(["sel", "workload"], ascending=[False, True]).rename_axis(columns=None)
 
 
 def print_result(title, summary, per_workload, target):
@@ -139,7 +149,7 @@ def print_result(title, summary, per_workload, target):
                          "estimator_share": 3}).to_string(index=False))
     if per_workload is not None:
         print("\nPer workload: mean recall / QPS\n")
-        print(per_workload.to_string(index=False))
+        print(per_workload_text(per_workload).to_string(index=False))
 
 
 def main():

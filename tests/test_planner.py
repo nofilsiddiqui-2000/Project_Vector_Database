@@ -192,3 +192,20 @@ def test_calibration_drops_configs_that_are_much_worse_on_the_new_dataset():
     keep = calibrate_configs(rows(0.55), [rows(0.95), rows(0.93)])
     assert keep == {("ivf", 1000), ("prefilter", 0)}
     assert ("post", 20) in calibrate_configs(rows(0.92), [rows(0.95)])  # within the margin: kept
+
+
+def test_per_workload_rows_agree_with_summary_and_print_as_before():
+    from planner.evaluate import per_workload_text, replay
+
+    df = fake_bench("a")
+    summary, per_wl, _, _ = replay(df, df, 0.9)
+    s = summary.set_index("planner")
+    # the per-workload rows are numbers (for the figures); averaged over workloads of equal size they
+    # give the summary's mean
+    for name, rows in per_wl.groupby("planner"):
+        assert rows.mean_ms.mean() == pytest.approx(s.loc[name, "mean_ms"])
+        assert rows.mean_recall.mean() == pytest.approx(s.loc[name, "mean_recall"])
+    text = per_workload_text(per_wl)
+    assert list(text.columns[:2]) == ["workload", "sel"]
+    assert text.loc[text.workload == "gen_far_0.1", "local"].item() == "1.00 / {:.0f}".format(
+        1e3 / per_wl[(per_wl.workload == "gen_far_0.1") & (per_wl.short == "local")].mean_ms.item())
