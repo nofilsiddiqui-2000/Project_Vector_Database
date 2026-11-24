@@ -53,12 +53,15 @@ def best_config(df, target):
     return ok.t.idxmin() if len(ok) else m.rec.idxmax()
 
 
-def replay(test_df, train_df, target, same_dataset=True):
+def replay(test_df, train_df, target, same_dataset=True, min_share=None, configs=None):
     """Replay every planner on the TEST queries of test_df; planners and baselines learn from the TRAIN
-    queries of train_df. Returns (summary table, per-workload table)."""
-    planner = Planner.fit(train_df, target)
-    global_only = Planner.fit(train_df, target, use_local=False)
+    queries of train_df (min_share, configs: see Planner.fit). Returns (summary, per-workload table,
+    local-aware planner, global-only planner)."""
+    planner = Planner.fit(train_df, target, min_share=min_share, configs=configs)
+    global_only = Planner.fit(train_df, target, use_local=False, min_share=min_share, configs=configs)
     train = train_df[train_df.split == "train"]
+    if configs is not None:
+        train = train[[(m, int(p)) in configs for m, p in zip(train.method, train.param)]]
 
     df = test_df.assign(cfg=list(zip(test_df.method, test_df.param.astype(int))))
     cfgs = list(dict.fromkeys(df.cfg))
@@ -141,11 +144,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", default="sift1m")
     ap.add_argument("--target", type=float, default=0.9)
+    ap.add_argument("--min-share", type=float,
+                    help="a configuration qualifies only if this share of queries reach the target (default: mean recall)")
     ap.add_argument("--save")
     a = ap.parse_args()
     df = load(a.dataset)
 
-    summary, per_wl, planner, global_only = replay(df, df, a.target)
+    summary, per_wl, planner, global_only = replay(df, df, a.target, min_share=a.min_share)
     print("Local-aware planner table:", planner.describe())
     print("Global-only planner table:", global_only.describe())
     print_result(f"{a.dataset}: planners trained on this dataset's training queries (all workloads)",
@@ -156,7 +161,7 @@ def main():
     real = df[df.kind == "real"]
     if len(real):
         gen = df[df.kind != "real"]
-        summary, per_wl, _, _ = replay(real, gen, a.target, same_dataset=False)
+        summary, per_wl, _, _ = replay(real, gen, a.target, same_dataset=False, min_share=a.min_share)
         print_result(f"{a.dataset}: planners trained on GENERATED workloads only, tested on the REAL-label workloads",
                      summary, per_wl, a.target)
 

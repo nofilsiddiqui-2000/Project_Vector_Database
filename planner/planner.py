@@ -14,6 +14,7 @@ after the cheap global estimate and never computes the per-cluster statistics.
 import json
 
 import numpy as np
+import pandas as pd
 
 TARGET_RECALL = 0.9
 SELECTIVITY_EDGES = [10 ** -3.5, 10 ** -2.5, 10 ** -1.5, 10 ** -0.75]  # five selectivity levels
@@ -38,6 +39,30 @@ def cell_of(g, ratio=None):
     return level * 10 + (0 if level < SKIP_LEVELS or ratio is None else ratio)
 
 
+CALIBRATION_MARGIN = 0.05
+
+
+def calibrate_configs(new, reference, margin=CALIBRATION_MARGIN):
+    """Configurations a table learned on other datasets may still use on a new dataset.
+
+    new:       benchmark rows of a few calibration queries on the NEW dataset
+    reference: list of the same kind of rows, one per training dataset
+    A configuration is kept when its mean recall on the new dataset is at most `margin` below its mean
+    recall on the training datasets (or is >= 0.99 anyway).
+
+    Why: the table assumes the index quality of the datasets it was learned on. On a harder dataset
+    (YouTube-8M: HNSW reaches only 0.90 recall unfiltered even at efSearch 4096) a cheap graph search that
+    was good enough elsewhere falls far short, so it must be ruled out before the table is used.
+    """
+    def rec(df):
+        return df.groupby(["method", "param"]).recall.mean()
+
+    new_rec = rec(new)
+    ref = pd.concat([rec(r) for r in reference], axis=1).mean(axis=1).reindex(new_rec.index)
+    keep = new_rec[(new_rec >= ref - margin) | (new_rec >= 0.99)].index
+    return {(m, int(p)) for m, p in keep}
+
+
 class Planner:
     def __init__(self, table, default):
         self.table = {int(k): (m, int(p)) for k, (m, p) in table.items()}
@@ -46,9 +71,17 @@ class Planner:
     # ------------------------------------------------------------------ learning
 
     @classmethod
-    def fit(cls, df, target=TARGET_RECALL, use_local=True):
-        """Learn from the train rows of a benchmark table (columns as written by bench.runner)."""
+    def fit(cls, df, target=TARGET_RECALL, use_local=True, min_share=None, configs=None):
+        """Learn from the train rows of a benchmark table (columns as written by bench.runner).
+
+        min_share: None = a configuration qualifies when its MEAN recall reaches the target; a number
+                   (e.g. 0.95) = it qualifies only when at least that share of the cell's queries reach
+                   the target on their own (stricter: protects individual queries, costs some speed).
+        configs:   only these (method, param) pairs may be chosen (see calibrate_configs), None = all.
+        """
         df = df[df["split"] == "train"].copy()
+        if configs is not None:
+            df = df[[(m, int(p)) in configs for m, p in zip(df["method"], df["param"])]]
         df["cfg"] = list(zip(df["method"], df["param"].astype(int)))
         q = df.drop_duplicates(["workload", "pos"]).set_index(["workload", "pos"])
         ratio = [ratio_class(loc, g) for loc, g in zip(q["est_fast_local"], q["est_fast_global"])]
@@ -56,13 +89,15 @@ class Planner:
         df = df.join(q["cell"], on=["workload", "pos"])
 
         def best(sub):
-            m = sub.groupby("cfg").agg(rec=("recall", "mean"), t=("time", "mean"))
-            ok = m[m.rec >= target]
+            m = sub.assign(hit=sub.recall >= target).groupby("cfg").agg(
+                rec=("recall", "mean"), share=("hit", "mean"), t=("time", "mean"))
+            ok = m[m.rec >= target] if min_share is None else m[(m.rec >= target) & (m.share >= min_share)]
             return (ok.t.idxmin() if len(ok) else m.rec.idxmax())
 
         return cls({c: best(sub) for c, sub in df.groupby("cell")}, best(df))
 
     # ------------------------------------------------------------------ planning
+
 
     def lookup(self, g, ratio=None):
         return self.table.get(cell_of(g, ratio), self.default)

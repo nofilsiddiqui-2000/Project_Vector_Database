@@ -8,7 +8,13 @@ from data.dataset import Categorical, Dataset
 from data.filters import FilterEvaluator
 from data.workloads import add_generated_attributes
 from index.ivf_summary import FilterAwareIVF
-from planner.planner import Planner, cell_of, ratio_class, selectivity_level
+from planner.planner import (
+    Planner,
+    calibrate_configs,
+    cell_of,
+    ratio_class,
+    selectivity_level,
+)
 
 FILTERS = [
     [{"attr": "tags", "op": "any", "values": [1, 5]}],
@@ -49,8 +55,8 @@ def table(rows):
     out = []
     for pos, (g, local, split) in enumerate(rows):
         for method, param, rec, t in [("prefilter", 0, 1.0, 0.05), ("post", 50, 0.5 if local < 0.1 else 1.0, 0.001)]:
-            out.append(dict(workload="w", pos=pos, split=split, method=method, param=param, recall=rec, time=t,
-                            est_fast_global=g, est_fast_local=local))
+            out.append({"workload": "w", "pos": pos, "split": split, "method": method, "param": param, "recall": rec, "time": t,
+                            "est_fast_global": g, "est_fast_local": local})
     return pd.DataFrame(out)
 
 
@@ -163,3 +169,26 @@ def test_true_local_selectivity_matches_a_direct_count(built):
         probe = index.nearest_clusters(q, 10)
         direct = mask[np.isin(index.assign, probe)].mean()
         assert true_local_selectivity(index, mask, scores, 10) == pytest.approx(direct)
+
+
+def test_per_query_rule_protects_individual_queries():
+    # "post": mean recall 0.925 but half of the queries miss 0.9; "ivf": slower, every query reaches it
+    rows = []
+    for pos in range(20):
+        common = {"workload": "w", "pos": pos, "split": "train", "est_fast_global": 0.2, "est_fast_local": 0.2}
+        rows += [dict(common, method="post", param=50, recall=1.0 if pos % 2 else 0.85, time=0.001),
+                 dict(common, method="ivf", param=1000, recall=0.95, time=0.002)]
+    df = pd.DataFrame(rows)
+    assert Planner.fit(df, 0.9).lookup(0.2, 1) == ("post", 50)
+    assert Planner.fit(df, 0.9, min_share=0.9).lookup(0.2, 1) == ("ivf", 1000)
+    # only allowed configurations can be chosen
+    assert Planner.fit(df, 0.9, configs={("ivf", 1000)}).lookup(0.2, 1) == ("ivf", 1000)
+
+
+def test_calibration_drops_configs_that_are_much_worse_on_the_new_dataset():
+    def rows(post_recall):
+        return pd.DataFrame([{"method": "post", "param": 20, "recall": post_recall}, {"method": "ivf", "param": 1000, "recall": 0.97},
+                             {"method": "prefilter", "param": 0, "recall": 1.0}])
+    keep = calibrate_configs(rows(0.55), [rows(0.95), rows(0.93)])
+    assert keep == {("ivf", 1000), ("prefilter", 0)}
+    assert ("post", 20) in calibrate_configs(rows(0.92), [rows(0.95)])  # within the margin: kept
