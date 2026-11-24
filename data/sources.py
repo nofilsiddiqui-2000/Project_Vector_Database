@@ -138,9 +138,8 @@ def build_deep():
 
 def build_glove(n_queries=10_000, seed=0):
     """GloVe Twitter 100d. File order = frequency order, so line number gives a real frequency rank."""
-    with zipfile.ZipFile(RAW / "glove" / "glove.twitter.27B.zip") as z:
-        with z.open("glove.twitter.27B.100d.txt") as f:
-            text = io.TextIOWrapper(f, encoding="utf-8", errors="replace").read()
+    with zipfile.ZipFile(RAW / "glove" / "glove.twitter.27B.zip") as z, z.open("glove.twitter.27B.100d.txt") as f:
+        text = io.TextIOWrapper(f, encoding="utf-8", errors="replace").read()
     lines = [line for line in text.split("\n") if line.strip()]  # the file ends with an empty line
     vecs = np.empty((len(lines), 100), dtype=np.float32)
     words = []

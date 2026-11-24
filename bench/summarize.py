@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from data.workloads import split_of
+
 ROOT = Path(__file__).resolve().parent.parent
 MODES = ["near", "random", "far"]
 TARGET_RECALL = 0.9
@@ -23,6 +25,7 @@ def load(dataset, split=None):
     if not files:
         raise SystemExit("no benchmark tables found; run python -m bench.runner first")
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    df["split"] = split_of(df.query_id)  # tables written before the split followed the query id
     return df if split is None else df[df.split == split]
 
 

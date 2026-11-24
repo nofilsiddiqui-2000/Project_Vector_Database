@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from data.dataset import PREPARED, available  # noqa: E402
+from data.dataset import PREPARED, available
 
 
 def main():

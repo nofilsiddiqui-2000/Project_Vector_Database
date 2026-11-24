@@ -34,7 +34,7 @@ import pandas as pd
 from bench.runner import CONFIGS, run_workload, true_local_selectivity
 from data import dataset as dsmod
 from data.filters import FilterEvaluator
-from data.workloads import list_workloads, load_workload
+from data.workloads import list_workloads, load_workload, split_of
 from index.ivf_summary import FilterAwareIVF
 from planner.evaluate import load, replay
 from planner.planner import SKIP_LEVELS, ratio_class, selectivity_level
@@ -164,6 +164,7 @@ def report(datasets, nlists, nprobes, target):
             d = OUT / dataset / f"nlist{nlist}"
             ivf_rows = pd.concat([pd.read_csv(f) for f in sorted(d.glob("*.csv")) if f.name != "estimator.csv"],
                                  ignore_index=True).assign(dataset=dataset)
+            ivf_rows["split"] = split_of(ivf_rows.query_id)
             build = json.loads((d / "build.json").read_text())
             est_all = pd.read_csv(d / "estimator.csv")
             best = ivf_best_ms(ivf_rows, target)

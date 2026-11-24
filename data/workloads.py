@@ -130,6 +130,15 @@ def build_generated_workloads(ds, centroids, n_queries=N_QUERIES):
                            {"kind": "generated", "mode": mode, "target_selectivity": s})
 
 
+def split_of(query_ids):
+    """Train / test split by QUERY VECTOR: even query ids train, odd ids test (array in, array out).
+
+    Splitting by query id, not by position inside a workload, keeps every query vector on one side in every
+    workload. (Real-label workloads skip some queries, so their positions do not follow the query ids.)
+    """
+    return np.where(np.asarray(query_ids) % 2 == 0, "train", "test")
+
+
 def load_workload(ds, name):
     w = json.loads((ds.dir / "workloads" / f"{name}.json").read_text())
     gt = np.load(ds.dir / "workloads" / f"{name}.gt.npz")

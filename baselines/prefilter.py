@@ -40,7 +40,7 @@ class PreFilter:
                 found = found[0]
                 out[:] = found
                 return out, len(ids)
-            except Exception as e:  # an unexpected FAISS API difference: fall back, and say so once
+            except Exception as e:  # noqa: BLE001 -- an unexpected FAISS API difference: fall back, say so once
                 self.scan_works = False
                 print(f"[PreFilter] filtered scan unavailable ({type(e).__name__}: {e}); gathering instead", flush=True)
         kk = min(k, len(ids))

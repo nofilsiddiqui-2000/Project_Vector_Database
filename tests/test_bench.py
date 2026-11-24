@@ -75,9 +75,9 @@ def bench_table():
     for pos in range(100):
         t_fast = 0.001 if pos < 99 else 0.1  # one slow query: shows up in p99, not in p50
         rows += [
-            dict(mode="near", target_selectivity=0.1, method="post", param=50, recall=1.0, time=t_fast, ndis=100, pos=pos),
-            dict(mode="near", target_selectivity=0.1, method="prefilter", param=0, recall=1.0, time=0.01, ndis=1000, pos=pos),
-            dict(mode="far", target_selectivity=0.1, method="post", param=50, recall=0.0, time=0.001, ndis=100, pos=pos),
+            {"mode": "near", "target_selectivity": 0.1, "method": "post", "param": 50, "recall": 1.0, "time": t_fast, "ndis": 100, "pos": pos},
+            {"mode": "near", "target_selectivity": 0.1, "method": "prefilter", "param": 0, "recall": 1.0, "time": 0.01, "ndis": 1000, "pos": pos},
+            {"mode": "far", "target_selectivity": 0.1, "method": "post", "param": 50, "recall": 0.0, "time": 0.001, "ndis": 100, "pos": pos},
         ]
     return pd.DataFrame(rows)
 
@@ -106,3 +106,12 @@ def test_real_workloads_without_target_are_kept():
     assert "real_tags" in set(cfg.workload)
     assert "real_tags" in set(best_per_workload(cfg).workload)
     assert "real" not in winners(cfg).columns  # the near/random/far grid only holds generated workloads
+
+
+def test_split_follows_the_query_vector_not_the_position():
+    from data.workloads import split_of
+
+    # A real-label workload that skipped some queries: positions 0..3 hold query ids 0, 3, 4, 7.
+    assert list(split_of([0, 3, 4, 7])) == ["train", "test", "train", "test"]
+    # The same query id lands on the same side in every workload.
+    assert split_of([5])[0] == split_of(5) == "test"

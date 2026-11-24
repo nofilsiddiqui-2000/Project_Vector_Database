@@ -79,8 +79,8 @@ def main():
         for method, param, fn, fn_args in runs:
             ids, ndis, secs = timed(fn, *fn_args)
             rec = recall_at_k(ids, gt, K)
-            rows.append(dict(selectivity=s, method=method, param=param, recall=rec,
-                             qps=nq / secs, ms_per_query=1000 * secs / nq, dist_per_query=ndis / nq))
+            rows.append({"selectivity": s, "method": method, "param": param, "recall": rec,
+                             "qps": nq / secs, "ms_per_query": 1000 * secs / nq, "dist_per_query": ndis / nq})
             label = f"{method} ({param})" if param else method
             print(f"  {label:28s} recall={rec:.3f}  qps={nq / secs:9.1f}  dist/q={ndis / nq:10.0f}")
 

@@ -98,8 +98,8 @@ def main():
             for method, param in configs:
                 found, secs, ndis = run_config(base, index, queries, filters, method, param)
                 rec = recall_at_k(found, gt, K)
-                rows.append(dict(mode=mode, selectivity=s, method=method, param=param, recall=rec,
-                                 qps=nq / secs, dist_per_query=ndis / nq))
+                rows.append({"mode": mode, "selectivity": s, "method": method, "param": param, "recall": rec,
+                                 "qps": nq / secs, "dist_per_query": ndis / nq})
                 label = f"{method} ({param})" if param else method
                 print(f"  {label:28s} recall={rec:.3f}  qps={nq / secs:9.1f}  dist/q={ndis / nq:10.0f}")
 

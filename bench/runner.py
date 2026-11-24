@@ -48,7 +48,7 @@ from baselines.strategies import (
 from bench.measure import env_info, peak_rss, rss, timed
 from data import dataset as dsmod
 from data.filters import FilterEvaluator
-from data.workloads import list_workloads, load_workload
+from data.workloads import list_workloads, load_workload, split_of
 from index.ivf_summary import FilterAwareIVF
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -216,15 +216,15 @@ def run_workload(name, ctx, n_queries, configs, repeats=3, warmup=5):
         est_time = time.perf_counter() - t0
         # Real-label workloads have no near/random/far mode, and YFCC / YouTube-8M filters have no
         # target selectivity (each query's own share of matches is in `selectivity`).
-        common = dict(workload=name, kind=w.get("kind", "generated"), mode=w.get("mode", "real"),
-                      target_selectivity=w.get("target_selectivity", np.nan), pos=pos,
-                      query_id=w["query_ids"][pos], split="train" if pos % 2 == 0 else "test",
-                      n_match=int(n_match[pos]), selectivity=int(n_match[pos]) / ds.n,
-                      true_local=true_local_selectivity(ivf, mask, scores),
-                      est_global=stats.global_sel, est_local=est_local,
-                      est_time=est_time, prep_time=prep_time,
-                      est_fast_global=est[pos, 0], est_fast_local=est[pos, 1],
-                      est_fast_g_time=est[pos, 2], est_fast_time=est[pos, 3], scores_time=est[pos, 4])
+        common = {"workload": name, "kind": w.get("kind", "generated"), "mode": w.get("mode", "real"),
+                      "target_selectivity": w.get("target_selectivity", np.nan), "pos": pos,
+                      "query_id": w["query_ids"][pos], "split": str(split_of(w["query_ids"][pos])),
+                      "n_match": int(n_match[pos]), "selectivity": int(n_match[pos]) / ds.n,
+                      "true_local": true_local_selectivity(ivf, mask, scores),
+                      "est_global": stats.global_sel, "est_local": est_local,
+                      "est_time": est_time, "prep_time": prep_time,
+                      "est_fast_global": est[pos, 0], "est_fast_local": est[pos, 1],
+                      "est_fast_g_time": est[pos, 2], "est_fast_time": est[pos, 3], "scores_time": est[pos, 4]}
         for cfg in configs:
             res, ndis = results[cfg][pos]
             found = res[res >= 0]
@@ -295,7 +295,7 @@ def main():
 
     write_build_info()
     faiss.omp_set_num_threads(1)   # from here on one thread, so methods are timed under the same conditions
-    ctx = dict(ds=ds, base=base, ivf=ivf, hnsw=hnsw, evaluator=FilterEvaluator(ds), pre=pre)
+    ctx = {"ds": ds, "base": base, "ivf": ivf, "hnsw": hnsw, "evaluator": FilterEvaluator(ds), "pre": pre}
 
     for name in workloads:
         path = out_dir / f"{name}.csv"

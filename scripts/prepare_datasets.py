@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from data import dataset as dsmod  # noqa: E402
-from data.sources import BUILDERS  # noqa: E402
-from data.workloads import (  # noqa: E402
+from data import dataset as dsmod
+from data.sources import BUILDERS
+from data.workloads import (
     add_generated_attributes,
     build_generated_workloads,
     build_workload,

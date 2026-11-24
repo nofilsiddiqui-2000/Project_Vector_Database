@@ -17,9 +17,9 @@ CODE_DIRS = ["baselines", "bench", "data", "experiments", "index", "planner", "s
 
 def run(cmd, timeout=1800):
     try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, check=False, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
         return (r.stdout + r.stderr).strip() or "(no output)"
-    except Exception as e:  # report the problem instead of stopping
+    except Exception as e:  # noqa: BLE001 -- report the problem instead of stopping
         return f"(could not run: {e})"
 
 

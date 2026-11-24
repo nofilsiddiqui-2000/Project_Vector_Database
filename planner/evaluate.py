@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from data.workloads import split_of
 from planner.planner import SKIP_LEVELS, Planner, ratio_class, selectivity_level
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +42,7 @@ def load(dataset):
         raise SystemExit(f"results/bench/{dataset} lacks the planner's features; re-run bench.runner")
     if "scores_time" not in df:
         df["scores_time"] = 0.0  # older tables: no reuse credit
+    df["split"] = split_of(df.query_id)  # tables written before the split followed the query id
     if "kind" not in df:
         df["kind"] = "generated"
     return df.assign(dataset=dataset)
