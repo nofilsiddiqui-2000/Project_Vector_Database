@@ -59,6 +59,14 @@ NPROBES = [1, 2, 5, 10, 20, 50, 100, 200]
 BUDGETS = [30, 100, 300, 1000, 3000, 10000, 30000, 100000, 300000]  # matching vectors to visit (ivf)
 NPROBE_ESTIMATE = 10  # nearest clusters used to estimate the local selectivity
 HNSW_M, HNSW_EF_CONSTRUCTION = 32, 200
+# Rule: M=32 unless unfiltered HNSW recall@10 stays well below 0.95 at efSearch 1024. YouTube-8M (1024 dims,
+# low distance contrast) reaches only 0.875 there with M=32 (0.90 at 4096); M=64 / efC=500 gives 0.945
+# (0.963 at 4096), so the graph baselines get a fair chance there.
+HNSW_BY_DATASET = {"yt8m1m": (64, 500)}
+
+
+def hnsw_settings(name):
+    return HNSW_BY_DATASET.get(name, (HNSW_M, HNSW_EF_CONSTRUCTION))
 
 CONFIGS = ([("prefilter", 0)] + [("post", p) for p in K_PRIMES] + [("infilter", p) for p in EF_SEARCHES]
            + [("ivf_plain", p) for p in NPROBES] + [("ivf", p) for p in BUDGETS])
@@ -69,22 +77,23 @@ MB = 1e6
 
 def load_or_build_hnsw(ds, rebuild=False):
     """Returns (index, info). The build time is saved next to the cached index so it is not lost."""
-    path = ROOT / "indexes" / f"{ds.name}_hnsw{HNSW_M}.faiss"
+    m, efc = hnsw_settings(ds.name)
+    path = ROOT / "indexes" / f"{ds.name}_hnsw{m}.faiss"
     meta = path.with_suffix(".json")
     if path.exists() and not rebuild:
         info = json.loads(meta.read_text()) if meta.exists() else {"build_s": None, "build_threads": None}
         index = faiss.read_index(str(path))
     else:
-        print(f"Building HNSW (M={HNSW_M}, efConstruction={HNSW_EF_CONSTRUCTION}) on {ds.n} vectors ...", flush=True)
+        print(f"Building HNSW (M={m}, efConstruction={efc}) on {ds.n} vectors ...", flush=True)
         t0 = time.perf_counter()
-        index = build_hnsw(np.ascontiguousarray(ds.base, dtype=np.float32), M=HNSW_M, ef_construction=HNSW_EF_CONSTRUCTION)
+        index = build_hnsw(np.ascontiguousarray(ds.base, dtype=np.float32), M=m, ef_construction=efc)
         info = {"build_s": round(time.perf_counter() - t0, 2), "build_threads": faiss.omp_get_max_threads()}
         print(f"  built in {info['build_s']:.1f}s", flush=True)
         path.parent.mkdir(exist_ok=True)
         faiss.write_index(index, str(path))
         meta.write_text(json.dumps(info, indent=1))
     # The saved file holds the vectors + the graph, the same as the index in memory.
-    info = dict(info, M=HNSW_M, ef_construction=HNSW_EF_CONSTRUCTION, size_mb=round(path.stat().st_size / MB, 2))
+    info = dict(info, M=m, ef_construction=efc, size_mb=round(path.stat().st_size / MB, 2))
     if info["build_s"] is None:
         info["note"] = "cached index built before build times were recorded; use --rebuild-hnsw"
     return index, info
