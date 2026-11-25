@@ -41,6 +41,36 @@ All commands below are run **from the repository root** (the folder that contain
 
 ## 2. Install (about 5 minutes)
 
+### Option A: one command (recommended)
+
+The install script finds Python, creates the virtual environment `.venv`, installs the exact package
+versions we used, runs the tests and unpacks our saved results. It ends with `INSTALL OK.` or with
+`INSTALL FAILED:` and the reason.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/nofilsiddiqui-2000/Project_Vector_Database.git
+cd Project_Vector_Database
+powershell -ExecutionPolicy Bypass -File install.ps1
+.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux (or Git Bash on Windows):**
+
+```bash
+git clone https://github.com/nofilsiddiqui-2000/Project_Vector_Database.git
+cd Project_Vector_Database
+bash install.sh
+source .venv/bin/activate
+```
+
+Then go straight to [section 4](#4-redo-every-figure-and-table-from-our-saved-results-2-minutes) and run
+`python -m plots.make_all` (the script already did sections 3 and the unpack step of 4).
+Running the script again is safe: it reuses `.venv` and keeps files you already have in `results/`.
+
+### Option B: by hand
+
 **Windows (PowerShell):**
 
 ```powershell
@@ -217,6 +247,8 @@ scripts/       download, prepare, run_pipeline, results_snapshot, progress_repor
 tests/         pytest tests (run: pytest)
 docs/          proposal (LaTeX + slides), report draft
 results_snapshot.zip   our saved results (section 4)
+install.ps1, install.sh   one-command setup (section 2)
+requirements.txt       minimum package versions; requirements-lock.txt: the exact ones we used
 ```
 
 Not in git (made by the commands above): `datasets/`, `indexes/` (cached HNSW graphs), `results/`.
