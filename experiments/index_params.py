@@ -188,9 +188,10 @@ def report(datasets, nlists, nprobes, target):
                     "ivf_plain_ms": best["ivf_plain"][0], "ivf_plain_missed": best["ivf_plain"][1],
                     "global_ms": s.loc["global-only planner", "mean_ms"],
                     "global_recall": s.loc["global-only planner", "mean_recall"],
-                    "local_ms": s.loc["local-aware, reuse distances", "mean_ms"],
-                    "local_recall": s.loc["local-aware, reuse distances", "mean_recall"],
-                    "local_share": s.loc["local-aware, reuse distances", "share_ge_target"],
+                    "local_ms": s.loc["local-aware planner", "mean_ms"],  # same planner as E6 / table t1
+                    "local_recall": s.loc["local-aware planner", "mean_recall"],
+                    "local_share": s.loc["local-aware planner", "share_ge_target"],
+                    "local_reuse_ms": s.loc["local-aware, reuse distances", "mean_ms"],
                     "wl_best_ms": s.loc["reference: best per workload", "mean_ms"],
                     "oracle_ms": s.loc["reference: per-query oracle", "mean_ms"]})
     return pd.DataFrame(rows), drift
@@ -212,17 +213,23 @@ def main():
             run(d, a.nlists, a.nprobes, a.queries, a.repeats, a.warmup)
         return
     table, drift = report(a.datasets, a.nlists, a.nprobes, a.target)
+    table["drift_vs_main"] = table.dataset.map(dict(drift))
     pd.set_option("display.width", 250)
-    print(f"E10: our index's own parameters (target recall {a.target}; test queries; ms per query)\n")
-    print("ivf_ms / ivf_plain_ms: mean over workloads of each IVF method's fastest setting reaching the target")
-    print("  (_missed: workloads where no setting reaches it). class_agreement: estimate and exact local")
-    print("  selectivity give the same far/random/near class. Planner times include the estimator.\n")
-    print(table.round(3).to_string(index=False))
+    lines = [f"E10: our index's own parameters (target recall {a.target}; test queries; ms per query)\n",
+             "ivf_ms / ivf_plain_ms: mean over workloads of each IVF method's fastest setting reaching the target",
+             "  (_missed: workloads where no setting reaches it). class_agreement: estimate and exact local",
+             "  selectivity give the same far/random/near class. Planner times include the estimator.",
+             "  local_* = local-aware planner (as in E6); local_reuse_ms = the same, reusing centroid distances.\n",
+             table.round(3).to_string(index=False)]
     for d, r in drift:
-        print(f"\nMachine drift, {d}: nlist-1000 IVF times in this run / main run = {r:.2f} (median per query); "
-              f"HNSW and pre-filter rows come from the main run.")
+        lines.append(f"\nMachine drift, {d}: nlist-1000 IVF times in this run / main run = {r:.2f} (median per "
+                     f"query); HNSW and pre-filter rows come from the main run.")
+    text = "\n".join(lines)
+    print(text)
     out = ROOT / "results" / "reports" / "index_params.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False)
+    out.with_suffix(".txt").write_text(text + "\n", encoding="utf-8")
     print(f"\nSaved {out.relative_to(ROOT).as_posix()}")
 
 

@@ -209,3 +209,13 @@ def test_per_workload_rows_agree_with_summary_and_print_as_before():
     assert list(text.columns[:2]) == ["workload", "sel"]
     assert text.loc[text.workload == "gen_far_0.1", "local"].item() == "1.00 / {:.0f}".format(
         1e3 / per_wl[(per_wl.workload == "gen_far_0.1") & (per_wl.short == "local")].mean_ms.item())
+
+
+def test_fit_on_several_datasets_keeps_each_querys_own_estimate():
+    # Same workload name and positions in two datasets, but in "b" the matches are far (local 0.0001) and post-filter
+    # fails. Keyed by (workload, pos) only, b's queries took a's "near" cell and the planner picked post-filter there.
+    a = table([(0.2, 0.5, "train")] * 4).assign(dataset="a")
+    b = table([(0.2, 0.0001, "train")] * 4).assign(dataset="b")
+    p = Planner.fit(pd.concat([a, b], ignore_index=True), 0.9)
+    assert p.lookup(0.2, ratio_class(0.5, 0.2)) == ("post", 50)
+    assert p.lookup(0.2, ratio_class(0.0001, 0.2)) == ("prefilter", 0)

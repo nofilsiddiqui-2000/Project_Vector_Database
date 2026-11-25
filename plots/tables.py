@@ -120,8 +120,10 @@ def t6_build():
                      "summaries_MB": ivf["size_mb"]["summaries"], "cache_MB": ivf["size_mb"]["cache"],
                      "extra_vs_IVF_%": 100 * ivf["filter_aware_extra_mb"] / ivf["plain_ivf_size_mb"],
                      "peak_mem_MB": b["memory_mb"]["peak"]})
+    threads = sorted({json.loads((ROOT / "results" / "bench" / ds / "build.json").read_text())["ivf"]["build_threads"]
+                      for ds in data.available()})
     return save_table(pd.DataFrame(rows), "t6_build",
-                      "Build time (16 threads) and size; summaries + cache = what filter-aware IVF adds to plain IVF",
+                      f"Build time ({'/'.join(map(str, threads))} threads) and size; summaries + cache = what filter-aware IVF adds to plain IVF",
                       float_format="{:.1f}".format)
 
 

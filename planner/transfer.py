@@ -70,6 +70,7 @@ def main():
     print(f"Leave-one-dataset-out (target recall {a.target}; test queries of the held-out dataset)\n")
     print(table.round({"mean_recall": 3, "share_ge_target": 3, "mean_ms": 3}).to_string(index=False))
     if a.save:
+        (ROOT / a.save).parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(ROOT / a.save, index=False)
 
 

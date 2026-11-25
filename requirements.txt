@@ -1,6 +1,5 @@
 numpy>=2.0
 faiss-cpu>=1.9
-hnswlib>=0.8
 pandas>=2.0
 matplotlib>=3.8
 psutil>=5.9

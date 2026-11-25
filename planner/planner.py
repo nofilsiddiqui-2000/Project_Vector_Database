@@ -83,10 +83,12 @@ class Planner:
         if configs is not None:
             df = df[[(m, int(p)) in configs for m, p in zip(df["method"], df["param"])]]
         df["cfg"] = list(zip(df["method"], df["param"].astype(int)))
-        q = df.drop_duplicates(["workload", "pos"]).set_index(["workload", "pos"])
+        # One query = (dataset, workload, pos): tables of several datasets share workload names and positions.
+        key = ["dataset", "workload", "pos"] if "dataset" in df else ["workload", "pos"]
+        q = df.drop_duplicates(key).set_index(key)
         ratio = [ratio_class(loc, g) for loc, g in zip(q["est_fast_local"], q["est_fast_global"])]
         q["cell"] = [cell_of(g, r if use_local else None) for g, r in zip(q["est_fast_global"], ratio)]
-        df = df.join(q["cell"], on=["workload", "pos"])
+        df = df.join(q["cell"], on=key)
 
         def best(sub):
             m = sub.assign(hit=sub.recall >= target).groupby("cfg").agg(

@@ -168,6 +168,7 @@ def main():
     print_result(f"{a.dataset}: planners trained on this dataset's training queries (all workloads)",
                  summary, per_wl, a.target)
     if a.save:
+        (ROOT / a.save).parent.mkdir(parents=True, exist_ok=True)
         (ROOT / a.save).write_text(planner.to_json())
 
     real = df[df.kind == "real"]

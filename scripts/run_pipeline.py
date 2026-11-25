@@ -63,7 +63,7 @@ def main():
     ap.add_argument("datasets", nargs="+", choices=DATASETS)
     ap.add_argument("--steps", nargs="+", choices=STEPS, default=STEPS)
     ap.add_argument("--queries", type=int, default=400, help="queries per workload (half train, half test)")
-    ap.add_argument("--workloads", nargs="*", help="bench: only these workloads (default: all generated ones)")
+    ap.add_argument("--workloads", nargs="*", help="bench: only these workloads (default: all, generated and real-label)")
     ap.add_argument("--methods", nargs="*", help="bench: only run (and replace) these methods")
     ap.add_argument("--repeats", type=int, default=3, help="bench: repeat the query list, keep the median time")
     ap.add_argument("--warmup", type=int, default=5, help="bench: untimed queries per configuration first")
