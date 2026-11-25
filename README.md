@@ -79,7 +79,7 @@ terminal, `cd` into the folder and activate it again (the `Activate.ps1` / `sour
 pytest
 ```
 
-Expected last line: `121 passed, 2 skipped` (with no datasets downloaded; the 2 skipped tests
+Expected last line: `122 passed, 2 skipped` (with no datasets downloaded; the 2 skipped tests
 check the real datasets and run once you have prepared them in section 5).
 Any `failed` or `error` means the install is broken: see [Troubleshooting](#9-troubleshooting).
 
