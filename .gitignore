@@ -53,6 +53,7 @@ docs/*
 !docs/Design_Explained.docx
 !docs/Study_Guide_Simple.docx
 !docs/Study_Guide_Full.docx
+!docs/Presentation_QA.docx
 !docs/report/
 !docs/report/*.pdf
 !docs/report/figures/
