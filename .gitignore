@@ -48,6 +48,11 @@ Thumbs.db
 docs/*
 !docs/proposal/
 !docs/Proposal_Presentation.pptx
+!docs/Final_Presentation.pptx
+!docs/Presentation_Guide.docx
+!docs/Design_Explained.docx
+!docs/Study_Guide_Simple.docx
+!docs/Study_Guide_Full.docx
 !docs/report/
 !docs/report/*.pdf
 !docs/report/figures/
