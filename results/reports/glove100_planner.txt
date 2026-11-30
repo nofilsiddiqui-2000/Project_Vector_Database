@@ -1,0 +1,58 @@
+Local-aware planner table: {'level0/any': 'prefilter(0)', 'level1/any': 'prefilter(0)', 'level2/far': 'ivf(10000)', 'level2/random': 'ivf_plain(50)', 'level2/near': 'infilter(32)', 'level3/far': 'ivf(100000)', 'level3/random': 'infilter(64)', 'level3/near': 'post(10)', 'level4/far': 'prefilter(0)', 'level4/random': 'infilter(16)', 'level4/near': 'infilter(16)'}
+Global-only planner table: {'level0/any': 'prefilter(0)', 'level1/any': 'prefilter(0)', 'level2/far': 'prefilter(0)', 'level3/far': 'ivf(100000)', 'level4/far': 'ivf(300000)'}
+
+glove100: planners trained on this dataset's training queries (all workloads)
+(target recall 0.9; test queries only; time includes each planner's estimator)
+
+                     planner  mean_recall  share_ge_target  mean_ms  estimator_ms  estimator_share
+           always pre-filter        1.000            1.000    9.089         0.000            0.000
+   best single configuration        0.915            0.865    1.270         0.000            0.000
+         global-only planner        0.994            0.982    4.629         0.005            0.001
+         local-aware planner        0.964            0.920    2.488         0.025            0.010
+local-aware, reuse distances        0.964            0.920    2.487         0.024            0.010
+reference: best per workload        0.962            0.918    2.454         0.000            0.000
+ reference: per-query oracle        0.973            1.000    1.637         0.000            0.000
+
+Per workload: mean recall / QPS
+
+            workload    sel    prefilter      single       global        local  local+reuse      wl-best       oracle
+      gen_random_0.5 0.5000    1.00 / 25 0.96 / 1042    1.00 / 48  0.90 / 3831  0.90 / 3831  0.90 / 4268  0.95 / 3723
+   real_frequent_0.5 0.5000   1.00 / 117 0.94 / 2482   1.00 / 167  0.93 / 3871  0.93 / 3871  0.93 / 4319  0.96 / 4614
+        gen_near_0.5 0.5000    1.00 / 27 0.93 / 1268   1.00 / 143  0.93 / 3312  0.93 / 3312  0.93 / 4347  0.96 / 4327
+         gen_far_0.5 0.5000    1.00 / 27  0.28 / 444    0.89 / 56    1.00 / 27    1.00 / 27    1.00 / 27    0.96 / 48
+      gen_random_0.1 0.1000    1.00 / 57  0.98 / 611    1.00 / 65  0.93 / 3304  0.93 / 3304  0.93 / 3620  0.95 / 3408
+   real_frequent_0.1 0.1000   1.00 / 313 0.98 / 3014   1.00 / 274  0.89 / 6643  0.89 / 6643  0.93 / 8370  0.95 / 8811
+        gen_near_0.1 0.1000    1.00 / 63 0.94 / 1427   1.00 / 137  0.93 / 5808  0.93 / 5808  0.93 / 7942  0.96 / 7567
+         gen_far_0.1 0.1000    1.00 / 64  0.33 / 293   0.98 / 120   0.98 / 120   0.98 / 120   0.98 / 120   0.99 / 121
+  real_frequent_0.01 0.0100  1.00 / 1203 1.00 / 1576  1.00 / 1199  0.91 / 5248  0.91 / 5264 0.92 / 11625 0.96 / 12686
+     gen_random_0.01 0.0100   1.00 / 708  1.00 / 271   1.00 / 707  0.93 / 4063  0.93 / 4182  0.93 / 4549  0.93 / 4767
+        gen_far_0.01 0.0100   1.00 / 540  0.98 / 645   1.00 / 538   0.98 / 629   0.98 / 632   0.98 / 645   0.98 / 730
+       gen_near_0.01 0.0100   1.00 / 555  1.00 / 807   1.00 / 553  0.97 / 4925  0.97 / 4925  0.93 / 8859  0.96 / 8824
+ real_frequent_0.001 0.0010 1.00 / 18443 1.00 / 1671 1.00 / 17602 1.00 / 17602 1.00 / 17602 1.00 / 18443 0.99 / 19710
+       gen_far_0.001 0.0010  1.00 / 6410 1.00 / 1795  1.00 / 6214  1.00 / 6214  1.00 / 6214  1.00 / 6410  1.00 / 6410
+      gen_near_0.001 0.0010  1.00 / 5876 1.00 / 1515  1.00 / 5712  1.00 / 5712  1.00 / 5712  0.92 / 8784 0.96 / 10011
+    gen_random_0.001 0.0010 1.00 / 12516  1.00 / 423 1.00 / 12132 1.00 / 12132 1.00 / 12132 1.00 / 12516 1.00 / 12718
+      gen_far_0.0001 0.0001 1.00 / 34686 1.00 / 2512 1.00 / 29759 1.00 / 29759 1.00 / 29759 1.00 / 34686 1.00 / 34686
+     gen_near_0.0001 0.0001 1.00 / 33610 1.00 / 2256 1.00 / 28927 1.00 / 28927 1.00 / 28927 1.00 / 33610 1.00 / 33610
+   gen_random_0.0001 0.0001 1.00 / 45673  1.00 / 454 1.00 / 40917 1.00 / 40917 1.00 / 40917 1.00 / 45673 1.00 / 45673
+real_frequent_0.0001 0.0001 1.00 / 53470 1.00 / 1719 1.00 / 47132 1.00 / 47132 1.00 / 47132 1.00 / 53470 1.00 / 53470
+
+glove100: planners trained on GENERATED workloads only, tested on the REAL-label workloads
+(target recall 0.9; test queries only; time includes each planner's estimator)
+
+                     planner  mean_recall  share_ge_target  mean_ms  estimator_ms  estimator_share
+           always pre-filter        1.000            1.000    2.527         0.000            0.000
+   best single configuration        0.997            0.996    0.757         0.000            0.000
+         global-only planner        1.000            1.000    2.106         0.003            0.001
+         local-aware planner        0.928            0.828    0.127         0.017            0.134
+local-aware, reuse distances        0.928            0.828    0.127         0.017            0.134
+ reference: per-query oracle        0.972            1.000    0.096         0.000            0.000
+
+Per workload: mean recall / QPS
+
+            workload    sel    prefilter      single       global        local  local+reuse       oracle
+   real_frequent_0.5 0.5000   1.00 / 117 0.99 / 1193   1.00 / 167  0.93 / 3871  0.93 / 3871  0.96 / 4614
+   real_frequent_0.1 0.1000   1.00 / 313  1.00 / 969   1.00 / 274  0.89 / 6643  0.89 / 6643  0.95 / 8811
+  real_frequent_0.01 0.0100  1.00 / 1203 1.00 / 1344  1.00 / 1199  0.82 / 6766  0.82 / 6792 0.96 / 12686
+ real_frequent_0.001 0.0010 1.00 / 18443 1.00 / 1688 1.00 / 17602 1.00 / 17602 1.00 / 17602 0.99 / 19710
+real_frequent_0.0001 0.0001 1.00 / 53470 1.00 / 1731 1.00 / 47132 1.00 / 47132 1.00 / 47132 1.00 / 53470

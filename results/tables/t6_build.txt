@@ -1,0 +1,8 @@
+Build time (16 threads) and size; summaries + cache = what filter-aware IVF adds to plain IVF
+
+   dataset       n  dim  raw_MB HNSW_M/efC  HNSW_build_s  HNSW_MB  IVF_build_s  IVF_MB  summaries_MB  cache_MB  extra_vs_IVF_%  peak_mem_MB
+      SIFT 1000000  128   512.0     32/200         102.8    784.1          5.3   520.5           4.5       4.0             1.6       1747.2
+      Deep 1000000   96   384.0     32/200         101.0    656.1          5.7   392.4           4.5       4.0             2.2       1423.4
+     GloVe 1183517  100   473.4     32/200         217.4    795.5          6.0   483.3           5.0       4.0             1.9       1685.5
+      YFCC 1000000  192   768.0     32/200         139.6   1040.1          7.2   776.8          35.1       4.0             5.0       2718.2
+YouTube-8M 1000000 1024  4096.0     64/500        1368.2   4624.1         20.4  4108.1          20.0      50.3             1.7       9362.6

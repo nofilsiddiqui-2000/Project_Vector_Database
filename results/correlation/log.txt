@@ -1,0 +1,283 @@
+Clustering into 1000 regions for the near/far labels ...
+
+near filter, selectivity 50.00%
+  pre-filter                   recall=1.000  qps=     11.9  dist/q=    500000
+  HNSW post-filter (10)        recall=0.871  qps=   3973.1  dist/q=       678
+  HNSW post-filter (20)        recall=0.894  qps=   4871.0  dist/q=       770
+  HNSW post-filter (50)        recall=0.975  qps=   2737.6  dist/q=      1437
+  HNSW post-filter (100)       recall=0.994  qps=   1777.0  dist/q=      2438
+  HNSW post-filter (200)       recall=0.999  qps=   1006.4  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    456.3  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    229.8  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    102.2  dist/q=     23954
+  HNSW in-filter (16)          recall=0.871  qps=   6121.1  dist/q=       678
+  HNSW in-filter (32)          recall=0.944  qps=   4281.3  dist/q=      1046
+  HNSW in-filter (64)          recall=0.985  qps=   2664.1  dist/q=      1730
+  HNSW in-filter (128)         recall=0.996  qps=   1503.8  dist/q=      2959
+  HNSW in-filter (256)         recall=1.000  qps=    861.9  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    460.4  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    232.0  dist/q=     14674
+
+near filter, selectivity 10.00%
+  pre-filter                   recall=1.000  qps=     52.7  dist/q=    100000
+  HNSW post-filter (10)        recall=0.871  qps=   6429.1  dist/q=       678
+  HNSW post-filter (20)        recall=0.894  qps=   5866.5  dist/q=       770
+  HNSW post-filter (50)        recall=0.975  qps=   3207.0  dist/q=      1437
+  HNSW post-filter (100)       recall=0.994  qps=   1924.7  dist/q=      2438
+  HNSW post-filter (200)       recall=0.999  qps=   1035.7  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    469.6  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    233.4  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    101.1  dist/q=     23954
+  HNSW in-filter (16)          recall=0.871  qps=   6936.7  dist/q=       678
+  HNSW in-filter (32)          recall=0.943  qps=   4461.3  dist/q=      1046
+  HNSW in-filter (64)          recall=0.985  qps=   2785.6  dist/q=      1730
+  HNSW in-filter (128)         recall=0.996  qps=   1597.6  dist/q=      2959
+  HNSW in-filter (256)         recall=1.000  qps=    877.7  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    474.2  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    232.6  dist/q=     14674
+
+near filter, selectivity 1.00%
+  pre-filter                   recall=1.000  qps=    484.4  dist/q=     10000
+  HNSW post-filter (10)        recall=0.811  qps=   7438.7  dist/q=       678
+  HNSW post-filter (20)        recall=0.879  qps=   6262.2  dist/q=       770
+  HNSW post-filter (50)        recall=0.969  qps=   3366.5  dist/q=      1437
+  HNSW post-filter (100)       recall=0.991  qps=   1974.4  dist/q=      2438
+  HNSW post-filter (200)       recall=0.999  qps=   1048.8  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    475.5  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    226.9  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    101.9  dist/q=     23954
+  HNSW in-filter (16)          recall=0.854  qps=   7521.5  dist/q=       678
+  HNSW in-filter (32)          recall=0.937  qps=   4951.4  dist/q=      1046
+  HNSW in-filter (64)          recall=0.982  qps=   2414.4  dist/q=      1730
+  HNSW in-filter (128)         recall=0.995  qps=   1519.8  dist/q=      2959
+  HNSW in-filter (256)         recall=1.000  qps=    881.5  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    465.4  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    228.7  dist/q=     14674
+
+near filter, selectivity 0.10%
+  pre-filter                   recall=1.000  qps=   5954.5  dist/q=      1000
+  HNSW post-filter (10)        recall=0.327  qps=   7871.0  dist/q=       678
+  HNSW post-filter (20)        recall=0.552  qps=   6742.0  dist/q=       770
+  HNSW post-filter (50)        recall=0.831  qps=   3518.4  dist/q=      1437
+  HNSW post-filter (100)       recall=0.958  qps=   1649.4  dist/q=      2438
+  HNSW post-filter (200)       recall=0.993  qps=   1012.4  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    429.6  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    223.7  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    100.7  dist/q=     23954
+  HNSW in-filter (16)          recall=0.750  qps=   7113.1  dist/q=       678
+  HNSW in-filter (32)          recall=0.882  qps=   4414.3  dist/q=      1046
+  HNSW in-filter (64)          recall=0.957  qps=   2699.3  dist/q=      1730
+  HNSW in-filter (128)         recall=0.989  qps=   1506.6  dist/q=      2959
+  HNSW in-filter (256)         recall=0.997  qps=    914.7  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    473.4  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    232.6  dist/q=     14674
+
+near filter, selectivity 0.01%
+  pre-filter                   recall=1.000  qps=  36699.3  dist/q=       100
+  HNSW post-filter (10)        recall=0.032  qps=   7570.7  dist/q=       678
+  HNSW post-filter (20)        recall=0.061  qps=   6667.9  dist/q=       770
+  HNSW post-filter (50)        recall=0.137  qps=   3464.2  dist/q=      1437
+  HNSW post-filter (100)       recall=0.257  qps=   1959.0  dist/q=      2438
+  HNSW post-filter (200)       recall=0.441  qps=   1052.3  dist/q=      4192
+  HNSW post-filter (500)       recall=0.740  qps=    470.6  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.890  qps=    234.3  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.965  qps=    102.6  dist/q=     23954
+  HNSW in-filter (16)          recall=0.401  qps=   7493.8  dist/q=       678
+  HNSW in-filter (32)          recall=0.558  qps=   5147.9  dist/q=      1046
+  HNSW in-filter (64)          recall=0.725  qps=   3023.6  dist/q=      1730
+  HNSW in-filter (128)         recall=0.852  qps=   1665.7  dist/q=      2959
+  HNSW in-filter (256)         recall=0.938  qps=    906.7  dist/q=      5085
+  HNSW in-filter (512)         recall=0.979  qps=    476.6  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.995  qps=    235.6  dist/q=     14674
+
+random filter, selectivity 50.00%
+  pre-filter                   recall=1.000  qps=     11.9  dist/q=    500000
+  HNSW post-filter (10)        recall=0.510  qps=   4487.3  dist/q=       678
+  HNSW post-filter (20)        recall=0.831  qps=   5257.6  dist/q=       770
+  HNSW post-filter (50)        recall=0.961  qps=   2773.1  dist/q=      1437
+  HNSW post-filter (100)       recall=0.989  qps=   1790.8  dist/q=      2438
+  HNSW post-filter (200)       recall=0.999  qps=   1017.1  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    454.0  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    229.8  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    102.4  dist/q=     23954
+  HNSW in-filter (16)          recall=0.836  qps=   6086.0  dist/q=       678
+  HNSW in-filter (32)          recall=0.928  qps=   4251.6  dist/q=      1046
+  HNSW in-filter (64)          recall=0.977  qps=   2604.3  dist/q=      1730
+  HNSW in-filter (128)         recall=0.994  qps=   1518.5  dist/q=      2959
+  HNSW in-filter (256)         recall=1.000  qps=    846.5  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    449.3  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    226.1  dist/q=     14674
+
+random filter, selectivity 10.00%
+  pre-filter                   recall=1.000  qps=     51.9  dist/q=    100000
+  HNSW post-filter (10)        recall=0.103  qps=   6731.5  dist/q=       678
+  HNSW post-filter (20)        recall=0.196  qps=   5618.2  dist/q=       770
+  HNSW post-filter (50)        recall=0.502  qps=   3073.9  dist/q=      1437
+  HNSW post-filter (100)       recall=0.869  qps=   1795.4  dist/q=      2438
+  HNSW post-filter (200)       recall=0.987  qps=   1068.4  dist/q=      4192
+  HNSW post-filter (500)       recall=1.000  qps=    454.9  dist/q=      8546
+  HNSW post-filter (1000)      recall=1.000  qps=    228.3  dist/q=     14416
+  HNSW post-filter (2000)      recall=1.000  qps=    102.4  dist/q=     23954
+  HNSW in-filter (16)          recall=0.618  qps=   6956.1  dist/q=       678
+  HNSW in-filter (32)          recall=0.790  qps=   4386.4  dist/q=      1046
+  HNSW in-filter (64)          recall=0.915  qps=   2796.7  dist/q=      1730
+  HNSW in-filter (128)         recall=0.966  qps=   1628.3  dist/q=      2959
+  HNSW in-filter (256)         recall=0.993  qps=    871.9  dist/q=      5085
+  HNSW in-filter (512)         recall=1.000  qps=    472.8  dist/q=      8702
+  HNSW in-filter (1024)        recall=1.000  qps=    228.9  dist/q=     14674
+
+random filter, selectivity 1.00%
+  pre-filter                   recall=1.000  qps=    461.8  dist/q=     10000
+  HNSW post-filter (10)        recall=0.009  qps=   7734.6  dist/q=       678
+  HNSW post-filter (20)        recall=0.019  qps=   6057.5  dist/q=       770
+  HNSW post-filter (50)        recall=0.051  qps=   3338.5  dist/q=      1437
+  HNSW post-filter (100)       recall=0.098  qps=   1921.6  dist/q=      2438
+  HNSW post-filter (200)       recall=0.194  qps=   1074.9  dist/q=      4192
+  HNSW post-filter (500)       recall=0.510  qps=    475.7  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.881  qps=    230.3  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.999  qps=    103.0  dist/q=     23954
+  HNSW in-filter (16)          recall=0.249  qps=   7466.6  dist/q=       678
+  HNSW in-filter (32)          recall=0.376  qps=   4991.6  dist/q=      1046
+  HNSW in-filter (64)          recall=0.549  qps=   2980.2  dist/q=      1730
+  HNSW in-filter (128)         recall=0.737  qps=   1666.2  dist/q=      2959
+  HNSW in-filter (256)         recall=0.883  qps=    901.9  dist/q=      5085
+  HNSW in-filter (512)         recall=0.969  qps=    481.3  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.994  qps=    235.7  dist/q=     14674
+
+random filter, selectivity 0.10%
+  pre-filter                   recall=1.000  qps=   5608.8  dist/q=      1000
+  HNSW post-filter (10)        recall=0.001  qps=   7488.6  dist/q=       678
+  HNSW post-filter (20)        recall=0.001  qps=   6752.6  dist/q=       770
+  HNSW post-filter (50)        recall=0.005  qps=   3270.7  dist/q=      1437
+  HNSW post-filter (100)       recall=0.011  qps=   2005.7  dist/q=      2438
+  HNSW post-filter (200)       recall=0.025  qps=   1108.4  dist/q=      4192
+  HNSW post-filter (500)       recall=0.051  qps=    473.7  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.101  qps=    235.6  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.206  qps=    101.5  dist/q=     23954
+  HNSW in-filter (16)          recall=0.042  qps=   7697.4  dist/q=       678
+  HNSW in-filter (32)          recall=0.079  qps=   4831.4  dist/q=      1046
+  HNSW in-filter (64)          recall=0.136  qps=   2935.1  dist/q=      1730
+  HNSW in-filter (128)         recall=0.225  qps=   1684.0  dist/q=      2959
+  HNSW in-filter (256)         recall=0.377  qps=    882.6  dist/q=      5085
+  HNSW in-filter (512)         recall=0.554  qps=    472.4  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.728  qps=    236.2  dist/q=     14674
+
+random filter, selectivity 0.01%
+  pre-filter                   recall=1.000  qps=  40469.4  dist/q=       100
+  HNSW post-filter (10)        recall=0.001  qps=   7560.2  dist/q=       678
+  HNSW post-filter (20)        recall=0.001  qps=   6780.9  dist/q=       770
+  HNSW post-filter (50)        recall=0.001  qps=   3549.1  dist/q=      1437
+  HNSW post-filter (100)       recall=0.002  qps=   2039.6  dist/q=      2438
+  HNSW post-filter (200)       recall=0.003  qps=   1103.2  dist/q=      4192
+  HNSW post-filter (500)       recall=0.004  qps=    474.2  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.009  qps=    235.4  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.017  qps=    102.6  dist/q=     23954
+  HNSW in-filter (16)          recall=0.007  qps=   7607.6  dist/q=       678
+  HNSW in-filter (32)          recall=0.010  qps=   4761.7  dist/q=      1046
+  HNSW in-filter (64)          recall=0.017  qps=   2903.2  dist/q=      1730
+  HNSW in-filter (128)         recall=0.028  qps=   1649.3  dist/q=      2959
+  HNSW in-filter (256)         recall=0.050  qps=    914.5  dist/q=      5085
+  HNSW in-filter (512)         recall=0.082  qps=    484.4  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.139  qps=    237.1  dist/q=     14674
+
+far filter, selectivity 50.00%
+  pre-filter                   recall=1.000  qps=     12.1  dist/q=    500000
+  HNSW post-filter (10)        recall=0.000  qps=   5383.9  dist/q=       678
+  HNSW post-filter (20)        recall=0.000  qps=   5234.3  dist/q=       770
+  HNSW post-filter (50)        recall=0.000  qps=   2960.1  dist/q=      1437
+  HNSW post-filter (100)       recall=0.000  qps=   1805.7  dist/q=      2438
+  HNSW post-filter (200)       recall=0.000  qps=    995.1  dist/q=      4192
+  HNSW post-filter (500)       recall=0.000  qps=    448.8  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.000  qps=    227.7  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.000  qps=    101.7  dist/q=     23954
+  HNSW in-filter (16)          recall=0.000  qps=   6281.9  dist/q=       678
+  HNSW in-filter (32)          recall=0.000  qps=   4208.3  dist/q=      1046
+  HNSW in-filter (64)          recall=0.001  qps=   2694.9  dist/q=      1730
+  HNSW in-filter (128)         recall=0.001  qps=   1529.5  dist/q=      2959
+  HNSW in-filter (256)         recall=0.002  qps=    861.9  dist/q=      5085
+  HNSW in-filter (512)         recall=0.002  qps=    465.6  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.006  qps=    230.6  dist/q=     14674
+
+far filter, selectivity 10.00%
+  pre-filter                   recall=1.000  qps=     53.4  dist/q=    100000
+  HNSW post-filter (10)        recall=0.000  qps=   6511.8  dist/q=       678
+  HNSW post-filter (20)        recall=0.000  qps=   5243.4  dist/q=       770
+  HNSW post-filter (50)        recall=0.000  qps=   3147.3  dist/q=      1437
+  HNSW post-filter (100)       recall=0.000  qps=   1918.1  dist/q=      2438
+  HNSW post-filter (200)       recall=0.000  qps=   1075.4  dist/q=      4192
+  HNSW post-filter (500)       recall=0.000  qps=    465.2  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.000  qps=    220.3  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.000  qps=     99.8  dist/q=     23954
+  HNSW in-filter (16)          recall=0.000  qps=   7147.9  dist/q=       678
+  HNSW in-filter (32)          recall=0.000  qps=   4660.3  dist/q=      1046
+  HNSW in-filter (64)          recall=0.000  qps=   2800.4  dist/q=      1730
+  HNSW in-filter (128)         recall=0.000  qps=   1551.4  dist/q=      2959
+  HNSW in-filter (256)         recall=0.000  qps=    880.5  dist/q=      5085
+  HNSW in-filter (512)         recall=0.000  qps=    430.3  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.000  qps=    231.3  dist/q=     14674
+
+far filter, selectivity 1.00%
+  pre-filter                   recall=1.000  qps=    516.9  dist/q=     10000
+  HNSW post-filter (10)        recall=0.000  qps=   7646.5  dist/q=       678
+  HNSW post-filter (20)        recall=0.000  qps=   6716.9  dist/q=       770
+  HNSW post-filter (50)        recall=0.000  qps=   3341.3  dist/q=      1437
+  HNSW post-filter (100)       recall=0.000  qps=   2015.6  dist/q=      2438
+  HNSW post-filter (200)       recall=0.000  qps=   1098.5  dist/q=      4192
+  HNSW post-filter (500)       recall=0.000  qps=    465.8  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.000  qps=    234.3  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.000  qps=    101.8  dist/q=     23954
+  HNSW in-filter (16)          recall=0.000  qps=   7718.7  dist/q=       678
+  HNSW in-filter (32)          recall=0.000  qps=   4894.7  dist/q=      1046
+  HNSW in-filter (64)          recall=0.000  qps=   2992.3  dist/q=      1730
+  HNSW in-filter (128)         recall=0.000  qps=   1694.1  dist/q=      2959
+  HNSW in-filter (256)         recall=0.000  qps=    889.8  dist/q=      5085
+  HNSW in-filter (512)         recall=0.000  qps=    473.7  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.000  qps=    237.1  dist/q=     14674
+
+far filter, selectivity 0.10%
+  pre-filter                   recall=1.000  qps=   9706.4  dist/q=      1000
+  HNSW post-filter (10)        recall=0.000  qps=   7749.3  dist/q=       678
+  HNSW post-filter (20)        recall=0.000  qps=   6265.9  dist/q=       770
+  HNSW post-filter (50)        recall=0.000  qps=   3397.4  dist/q=      1437
+  HNSW post-filter (100)       recall=0.000  qps=   1971.6  dist/q=      2438
+  HNSW post-filter (200)       recall=0.000  qps=   1110.4  dist/q=      4192
+  HNSW post-filter (500)       recall=0.000  qps=    471.1  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.000  qps=    231.2  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.000  qps=    102.4  dist/q=     23954
+  HNSW in-filter (16)          recall=0.000  qps=   6462.8  dist/q=       678
+  HNSW in-filter (32)          recall=0.000  qps=   4772.2  dist/q=      1046
+  HNSW in-filter (64)          recall=0.000  qps=   2898.3  dist/q=      1730
+  HNSW in-filter (128)         recall=0.000  qps=   1653.8  dist/q=      2959
+  HNSW in-filter (256)         recall=0.000  qps=    919.1  dist/q=      5085
+  HNSW in-filter (512)         recall=0.000  qps=    475.6  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.000  qps=    233.4  dist/q=     14674
+
+far filter, selectivity 0.01%
+  pre-filter                   recall=1.000  qps=  44241.9  dist/q=       100
+  HNSW post-filter (10)        recall=0.000  qps=   7777.9  dist/q=       678
+  HNSW post-filter (20)        recall=0.000  qps=   6704.5  dist/q=       770
+  HNSW post-filter (50)        recall=0.000  qps=   3345.0  dist/q=      1437
+  HNSW post-filter (100)       recall=0.000  qps=   1811.3  dist/q=      2438
+  HNSW post-filter (200)       recall=0.000  qps=   1075.1  dist/q=      4192
+  HNSW post-filter (500)       recall=0.000  qps=    472.4  dist/q=      8546
+  HNSW post-filter (1000)      recall=0.000  qps=    233.7  dist/q=     14416
+  HNSW post-filter (2000)      recall=0.000  qps=    103.1  dist/q=     23954
+  HNSW in-filter (16)          recall=0.000  qps=   8050.8  dist/q=       678
+  HNSW in-filter (32)          recall=0.000  qps=   5032.6  dist/q=      1046
+  HNSW in-filter (64)          recall=0.000  qps=   2981.2  dist/q=      1730
+  HNSW in-filter (128)         recall=0.000  qps=   1683.4  dist/q=      2959
+  HNSW in-filter (256)         recall=0.000  qps=    912.9  dist/q=      5085
+  HNSW in-filter (512)         recall=0.000  qps=    482.7  dist/q=      8702
+  HNSW in-filter (1024)        recall=0.000  qps=    234.1  dist/q=     14674
+
+Fastest method reaching recall >= 0.9 (QPS in brackets):
+
+mode                          near                 random                 far
+selectivity                                                                  
+0.5000       HNSW in-filter (4281)  HNSW in-filter (4252)     pre-filter (12)
+0.1000       HNSW in-filter (4461)  HNSW in-filter (2797)     pre-filter (53)
+0.0100       HNSW in-filter (4951)   HNSW in-filter (481)    pre-filter (517)
+0.0010           pre-filter (5955)      pre-filter (5609)   pre-filter (9706)
+0.0001          pre-filter (36699)     pre-filter (40469)  pre-filter (44242)
+
+Results written to D:\Concordia\Fall 2026\COEN 6317 (AI vector database)\Project\results\correlation

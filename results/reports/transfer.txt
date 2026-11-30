@@ -1,0 +1,58 @@
+Leave-one-dataset-out (target recall 0.9; test queries of the held-out dataset)
+
+held_out                      planner                   trained_on configs  mean_recall  share_ge_target  mean_ms
+  deep1m            always pre-filter                  own dataset     all        1.000            1.000    9.702
+  deep1m          global-only planner                  own dataset     all        0.983            0.953    3.627
+  deep1m          local-aware planner                  own dataset     all        0.968            0.926    1.634
+  deep1m local-aware, reuse distances                  own dataset     all        0.968            0.926    1.632
+  deep1m  reference: per-query oracle                  own dataset     all        0.968            1.000    1.478
+  deep1m          global-only planner               other datasets     all        0.964            0.904    2.375
+  deep1m          local-aware planner               other datasets     all        0.981            0.960    1.674
+  deep1m local-aware, reuse distances               other datasets     all        0.981            0.960    1.672
+  deep1m          global-only planner other datasets + calibration      33        0.964            0.904    2.375
+  deep1m          local-aware planner other datasets + calibration      33        0.981            0.960    1.674
+  deep1m local-aware, reuse distances other datasets + calibration      33        0.981            0.960    1.672
+glove100            always pre-filter                  own dataset     all        1.000            1.000    9.089
+glove100          global-only planner                  own dataset     all        0.994            0.982    4.629
+glove100          local-aware planner                  own dataset     all        0.964            0.920    2.488
+glove100 local-aware, reuse distances                  own dataset     all        0.964            0.920    2.487
+glove100  reference: per-query oracle                  own dataset     all        0.973            1.000    1.637
+glove100          global-only planner               other datasets     all        0.952            0.900    2.149
+glove100          local-aware planner               other datasets     all        0.984            0.959    1.595
+glove100 local-aware, reuse distances               other datasets     all        0.984            0.959    1.594
+glove100          global-only planner other datasets + calibration      33        0.952            0.900    2.149
+glove100          local-aware planner other datasets + calibration      33        0.984            0.959    1.595
+glove100 local-aware, reuse distances other datasets + calibration      33        0.984            0.959    1.594
+  sift1m            always pre-filter                  own dataset     all        1.000            1.000   11.947
+  sift1m          global-only planner                  own dataset     all        0.974            0.927    1.783
+  sift1m          local-aware planner                  own dataset     all        0.972            0.931    1.158
+  sift1m local-aware, reuse distances                  own dataset     all        0.972            0.931    1.155
+  sift1m  reference: per-query oracle                  own dataset     all        0.966            1.000    0.887
+  sift1m          global-only planner               other datasets     all        0.986            0.962    2.446
+  sift1m          local-aware planner               other datasets     all        0.982            0.962    1.437
+  sift1m local-aware, reuse distances               other datasets     all        0.982            0.962    1.435
+  sift1m          global-only planner other datasets + calibration      24        0.986            0.962    2.446
+  sift1m          local-aware planner other datasets + calibration      24        0.979            0.952    1.424
+  sift1m local-aware, reuse distances other datasets + calibration      24        0.979            0.952    1.422
+  yfcc1m            always pre-filter                  own dataset     all        1.000            1.000   15.995
+  yfcc1m          global-only planner                  own dataset     all        0.973            0.929    3.437
+  yfcc1m          local-aware planner                  own dataset     all        0.962            0.921    2.469
+  yfcc1m local-aware, reuse distances                  own dataset     all        0.962            0.921    2.466
+  yfcc1m  reference: per-query oracle                  own dataset     all        0.970            1.000    1.886
+  yfcc1m          global-only planner               other datasets     all        0.973            0.929    3.437
+  yfcc1m          local-aware planner               other datasets     all        0.978            0.957    2.520
+  yfcc1m local-aware, reuse distances               other datasets     all        0.978            0.957    2.518
+  yfcc1m          global-only planner other datasets + calibration      33        0.973            0.929    3.437
+  yfcc1m          local-aware planner other datasets + calibration      33        0.978            0.957    2.520
+  yfcc1m local-aware, reuse distances other datasets + calibration      33        0.978            0.957    2.518
+  yt8m1m            always pre-filter                  own dataset     all        1.000            1.000   47.037
+  yt8m1m          global-only planner                  own dataset     all        0.964            0.914   10.827
+  yt8m1m          local-aware planner                  own dataset     all        0.958            0.909    9.465
+  yt8m1m local-aware, reuse distances                  own dataset     all        0.958            0.909    9.429
+  yt8m1m  reference: per-query oracle                  own dataset     all        0.961            1.000    6.269
+  yt8m1m          global-only planner               other datasets     all        0.969            0.922   11.052
+  yt8m1m          local-aware planner               other datasets     all        0.897            0.813    8.786
+  yt8m1m local-aware, reuse distances               other datasets     all        0.897            0.813    8.756
+  yt8m1m          global-only planner other datasets + calibration       9        0.982            0.956   16.157
+  yt8m1m          local-aware planner other datasets + calibration       9        0.978            0.950   12.239
+  yt8m1m local-aware, reuse distances other datasets + calibration       9        0.978            0.950   12.174

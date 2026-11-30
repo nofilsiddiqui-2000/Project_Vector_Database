@@ -1,0 +1,37 @@
+Real-label filters; planners learned on GENERATED workloads only (test queries)
+
+   dataset                                    planner  mean_ms  mean_recall  share_ge_0.9
+     GloVe                                 pre-filter    2.527        1.000         1.000
+     GloVe                         best single config    0.757        0.997         0.996
+     GloVe                                global-only    2.106        1.000         1.000
+     GloVe                         local-aware (ours)    0.127        0.928         0.828
+     GloVe                               ours + reuse    0.127        0.928         0.828
+     GloVe                               oracle (ref)    0.096        0.972         1.000
+     GloVe          real_frequent_0.0001: global-only    0.021        1.000         1.000
+     GloVe   real_frequent_0.0001: local-aware (ours)    0.021        1.000         1.000
+     GloVe           real_frequent_0.001: global-only    0.057        1.000         1.000
+     GloVe    real_frequent_0.001: local-aware (ours)    0.057        1.000         1.000
+     GloVe            real_frequent_0.01: global-only    0.834        1.000         1.000
+     GloVe     real_frequent_0.01: local-aware (ours)    0.148        0.817         0.560
+     GloVe             real_frequent_0.1: global-only    3.645        1.000         1.000
+     GloVe      real_frequent_0.1: local-aware (ours)    0.151        0.887         0.720
+     GloVe             real_frequent_0.5: global-only    5.974        1.000         1.000
+     GloVe      real_frequent_0.5: local-aware (ours)    0.258        0.934         0.860
+      YFCC                                 pre-filter    3.428        1.000         1.000
+      YFCC                         best single config    1.693        0.999         1.000
+      YFCC                                global-only    2.124        1.000         1.000
+      YFCC                         local-aware (ours)    0.255        0.949         0.889
+      YFCC                               ours + reuse    0.254        0.949         0.889
+      YFCC                               oracle (ref)    0.135        0.966         1.000
+      YFCC                 real_official: global-only    2.124        1.000         1.000
+      YFCC          real_official: local-aware (ours)    0.255        0.949         0.889
+YouTube-8M                                 pre-filter   20.415        1.000         1.000
+YouTube-8M                         best single config    6.756        0.997         0.998
+YouTube-8M                                global-only    7.460        0.950         0.899
+YouTube-8M                         local-aware (ours)    4.095        0.914         0.821
+YouTube-8M                               ours + reuse    4.091        0.914         0.821
+YouTube-8M                               oracle (ref)    1.140        0.955         1.000
+YouTube-8M                real_own_class: global-only    8.780        0.973         0.935
+YouTube-8M         real_own_class: local-aware (ours)    2.463        0.907         0.795
+YouTube-8M          real_own_two_classes: global-only    6.185        0.928         0.865
+YouTube-8M   real_own_two_classes: local-aware (ours)    5.672        0.920         0.845

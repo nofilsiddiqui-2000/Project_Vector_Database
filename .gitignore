@@ -12,7 +12,16 @@ datasets/
 *.npz
 *.h5
 *.hdf5
-results/
+# results/: raw benchmark runs stay local (~880 MB); the small outputs
+# behind the report (tables, reports, figures, learned planners) are shared
+results/*
+!results/tables/
+!results/reports/
+!results/figures/
+!results/figures/*.pdf
+!results/correlation/
+!results/estimator/
+!results/planner_*.json
 indexes/
 
 # Python
@@ -41,4 +50,13 @@ docs/*
 !docs/Proposal_Presentation.pptx
 !docs/report/
 !docs/report/*.pdf
+!docs/report/figures/
+!docs/report/figures/*.pdf
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
 progress_report.txt

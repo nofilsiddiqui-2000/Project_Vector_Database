@@ -1,0 +1,58 @@
+Leave-one-dataset-out (results/reports/transfer.csv)
+
+  held_out            planner                   trained_on configs  mean_recall  share_ge_target  mean_ms
+      SIFT         pre-filter                  own dataset     all        1.000            1.000   11.947
+      SIFT        global-only                  own dataset     all        0.974            0.927    1.783
+      SIFT local-aware (ours)                  own dataset     all        0.972            0.931    1.158
+      SIFT       ours + reuse                  own dataset     all        0.972            0.931    1.155
+      SIFT       oracle (ref)                  own dataset     all        0.966            1.000    0.887
+      SIFT        global-only               other datasets     all        0.986            0.962    2.446
+      SIFT local-aware (ours)               other datasets     all        0.983            0.962    1.437
+      SIFT       ours + reuse               other datasets     all        0.983            0.962    1.435
+      SIFT        global-only other datasets + calibration      24        0.986            0.962    2.446
+      SIFT local-aware (ours) other datasets + calibration      24        0.979            0.952    1.424
+      SIFT       ours + reuse other datasets + calibration      24        0.979            0.952    1.422
+      Deep         pre-filter                  own dataset     all        1.000            1.000    9.702
+      Deep        global-only                  own dataset     all        0.983            0.953    3.627
+      Deep local-aware (ours)                  own dataset     all        0.968            0.926    1.634
+      Deep       ours + reuse                  own dataset     all        0.968            0.926    1.632
+      Deep       oracle (ref)                  own dataset     all        0.968            1.000    1.478
+      Deep        global-only               other datasets     all        0.964            0.904    2.375
+      Deep local-aware (ours)               other datasets     all        0.981            0.960    1.674
+      Deep       ours + reuse               other datasets     all        0.981            0.960    1.672
+      Deep        global-only other datasets + calibration      33        0.964            0.904    2.375
+      Deep local-aware (ours) other datasets + calibration      33        0.981            0.960    1.674
+      Deep       ours + reuse other datasets + calibration      33        0.981            0.960    1.672
+     GloVe         pre-filter                  own dataset     all        1.000            1.000    9.089
+     GloVe        global-only                  own dataset     all        0.994            0.982    4.629
+     GloVe local-aware (ours)                  own dataset     all        0.964            0.920    2.488
+     GloVe       ours + reuse                  own dataset     all        0.964            0.920    2.487
+     GloVe       oracle (ref)                  own dataset     all        0.973            1.000    1.637
+     GloVe        global-only               other datasets     all        0.952            0.899    2.149
+     GloVe local-aware (ours)               other datasets     all        0.984            0.959    1.595
+     GloVe       ours + reuse               other datasets     all        0.984            0.959    1.594
+     GloVe        global-only other datasets + calibration      33        0.952            0.899    2.149
+     GloVe local-aware (ours) other datasets + calibration      33        0.984            0.959    1.595
+     GloVe       ours + reuse other datasets + calibration      33        0.984            0.959    1.594
+      YFCC         pre-filter                  own dataset     all        1.000            1.000   15.995
+      YFCC        global-only                  own dataset     all        0.973            0.929    3.437
+      YFCC local-aware (ours)                  own dataset     all        0.962            0.921    2.469
+      YFCC       ours + reuse                  own dataset     all        0.962            0.921    2.466
+      YFCC       oracle (ref)                  own dataset     all        0.970            1.000    1.886
+      YFCC        global-only               other datasets     all        0.973            0.929    3.437
+      YFCC local-aware (ours)               other datasets     all        0.978            0.957    2.520
+      YFCC       ours + reuse               other datasets     all        0.978            0.957    2.518
+      YFCC        global-only other datasets + calibration      33        0.973            0.929    3.437
+      YFCC local-aware (ours) other datasets + calibration      33        0.978            0.957    2.520
+      YFCC       ours + reuse other datasets + calibration      33        0.978            0.957    2.518
+YouTube-8M         pre-filter                  own dataset     all        1.000            1.000   47.037
+YouTube-8M        global-only                  own dataset     all        0.964            0.914   10.827
+YouTube-8M local-aware (ours)                  own dataset     all        0.958            0.909    9.465
+YouTube-8M       ours + reuse                  own dataset     all        0.958            0.909    9.429
+YouTube-8M       oracle (ref)                  own dataset     all        0.961            1.000    6.269
+YouTube-8M        global-only               other datasets     all        0.969            0.922   11.052
+YouTube-8M local-aware (ours)               other datasets     all        0.897            0.813    8.786
+YouTube-8M       ours + reuse               other datasets     all        0.897            0.813    8.756
+YouTube-8M        global-only other datasets + calibration       9        0.982            0.956   16.157
+YouTube-8M local-aware (ours) other datasets + calibration       9        0.978            0.950   12.239
+YouTube-8M       ours + reuse other datasets + calibration       9        0.978            0.950   12.174

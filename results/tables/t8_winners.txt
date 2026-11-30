@@ -1,0 +1,78 @@
+Fastest configuration per generated workload reaching recall 0.9 (all 400 queries)
+
+   dataset          workload    method  param  recall       qps  p50_ms  p95_ms  p99_ms       ndis
+      SIFT       gen_far_0.5       ivf 100000   0.966   210.704   4.079   7.809   9.784 100442.615
+      SIFT      gen_near_0.5  infilter     32   0.923  3313.626   0.300   0.400   0.419   1123.628
+      SIFT    gen_random_0.5      post     50   0.944  2980.568   0.341   0.410   0.435   1548.352
+      SIFT       gen_far_0.1       ivf 100000   1.000   120.174   8.339   8.935   9.175 100000.000
+      SIFT      gen_near_0.1  infilter     32   0.923  4498.426   0.223   0.283   0.305   1123.628
+      SIFT    gen_random_0.1       ivf   3000   0.942  1621.021   0.629   0.665   0.691   3060.148
+      SIFT      gen_far_0.01       ivf  10000   1.000   696.933   1.428   1.747   1.854  10000.000
+      SIFT     gen_near_0.01  infilter     32   0.916  4700.921   0.216   0.265   0.294   1123.628
+      SIFT   gen_random_0.01 ivf_plain     50   0.944  4706.353   0.208   0.268   0.287    530.867
+      SIFT     gen_far_0.001 prefilter      0   1.000 12960.713   0.068   0.144   0.168   1000.000
+      SIFT    gen_near_0.001 prefilter      0   1.000  5808.862   0.173   0.186   0.196   1000.000
+      SIFT  gen_random_0.001 prefilter      0   1.000 17642.207   0.056   0.060   0.063   1000.000
+      SIFT    gen_far_0.0001 prefilter      0   1.000 60368.247   0.015   0.026   0.030    100.000
+      SIFT   gen_near_0.0001 prefilter      0   1.000 36854.470   0.027   0.029   0.033    100.000
+      SIFT gen_random_0.0001 prefilter      0   1.000 73258.731   0.013   0.014   0.015    100.000
+      Deep       gen_far_0.5       ivf 300000   0.969    68.531  14.716  16.084  16.687 300597.570
+      Deep      gen_near_0.5  infilter     32   0.931  3731.197   0.269   0.379   0.403   1093.092
+      Deep    gen_random_0.5  infilter     32   0.902  4624.326   0.215   0.293   0.330   1093.092
+      Deep       gen_far_0.1       ivf 300000   1.000   152.507   6.512   7.641   7.898 100000.000
+      Deep      gen_near_0.1  infilter     32   0.932  5535.834   0.181   0.238   0.255   1093.092
+      Deep    gen_random_0.1  infilter     64   0.902  3437.486   0.295   0.385   0.406   1781.115
+      Deep      gen_far_0.01       ivf  30000   1.000   941.906   1.051   1.445   1.559  10000.000
+      Deep     gen_near_0.01  infilter     32   0.922  5737.029   0.176   0.230   0.250   1093.092
+      Deep   gen_random_0.01       ivf    300   0.902  5422.869   0.184   0.206   0.237    307.375
+      Deep     gen_far_0.001 prefilter      0   1.000  8532.314   0.123   0.160   0.182   1000.000
+      Deep    gen_near_0.001 ivf_plain     10   0.911  7700.897   0.130   0.170   0.184    665.793
+      Deep  gen_random_0.001 prefilter      0   1.000 20852.883   0.047   0.051   0.059   1000.000
+      Deep    gen_far_0.0001 prefilter      0   1.000 53007.515   0.018   0.028   0.029    100.000
+      Deep   gen_near_0.0001 prefilter      0   1.000 38762.692   0.026   0.028   0.033    100.000
+      Deep gen_random_0.0001 prefilter      0   1.000 75571.507   0.013   0.014   0.019    100.000
+     GloVe       gen_far_0.5 prefilter      0   1.000    27.069  37.467  39.461  39.826 591758.000
+     GloVe      gen_near_0.5  infilter     16   0.940  4331.123   0.226   0.299   0.346    712.237
+     GloVe    gen_random_0.5  infilter     16   0.905  4264.192   0.230   0.300   0.358    712.237
+     GloVe       gen_far_0.1       ivf 100000   0.984   119.893   8.390   9.181   9.643 100759.620
+     GloVe      gen_near_0.1  infilter     16   0.940  7936.587   0.116   0.226   0.270    712.237
+     GloVe    gen_random_0.1  infilter     64   0.932  3606.879   0.272   0.429   0.579   1734.237
+     GloVe      gen_far_0.01       ivf  10000   0.982   640.422   1.547   2.070   2.252  10841.132
+     GloVe     gen_near_0.01  infilter     16   0.941  8814.708   0.110   0.169   0.217    712.237
+     GloVe   gen_random_0.01       ivf    300   0.901  5044.003   0.197   0.252   0.267    305.025
+     GloVe     gen_far_0.001 prefilter      0   1.000  6181.119   0.161   0.242   0.311   1184.000
+     GloVe    gen_near_0.001 ivf_plain      5   0.912  8823.361   0.112   0.149   0.189    796.735
+     GloVe  gen_random_0.001 prefilter      0   1.000 12410.682   0.076   0.117   0.139   1184.000
+     GloVe    gen_far_0.0001 prefilter      0   1.000 34235.437   0.026   0.046   0.062    118.000
+     GloVe   gen_near_0.0001 prefilter      0   1.000 34148.632   0.030   0.037   0.039    118.000
+     GloVe gen_random_0.0001 prefilter      0   1.000 45392.649   0.021   0.026   0.030    118.000
+      YFCC       gen_far_0.5       ivf 300000   0.992    40.946  24.609  28.332  28.926 300573.220
+      YFCC      gen_near_0.5  infilter     32   0.934  3239.984   0.314   0.423   0.461   1046.622
+      YFCC    gen_random_0.5  infilter     32   0.913  3231.344   0.315   0.430   0.465   1046.622
+      YFCC       gen_far_0.1       ivf 300000   1.000    98.087  10.298  11.976  13.137 100000.000
+      YFCC      gen_near_0.1  infilter     32   0.934  4371.007   0.230   0.316   0.338   1046.622
+      YFCC    gen_random_0.1 ivf_plain     20   0.938  2002.667   0.497   0.604   0.669   2079.528
+      YFCC      gen_far_0.01       ivf 300000   1.000   506.561   1.966   2.364   2.452  10000.000
+      YFCC     gen_near_0.01  infilter     32   0.930  4461.995   0.226   0.310   0.337   1046.622
+      YFCC   gen_random_0.01       ivf    300   0.916  4786.636   0.209   0.233   0.250    307.335
+      YFCC     gen_far_0.001 prefilter      0   1.000  7554.525   0.121   0.216   0.229   1000.000
+      YFCC    gen_near_0.001 ivf_plain     10   0.937  5314.188   0.190   0.232   0.247    717.982
+      YFCC  gen_random_0.001 prefilter      0   1.000 13884.887   0.071   0.075   0.095   1000.000
+      YFCC    gen_far_0.0001 prefilter      0   1.000 52218.636   0.017   0.032   0.037    100.000
+      YFCC   gen_near_0.0001 prefilter      0   1.000 33506.731   0.030   0.032   0.033    100.000
+      YFCC gen_random_0.0001 prefilter      0   1.000 66876.212   0.015   0.016   0.020    100.000
+YouTube-8M       gen_far_0.5       ivf 300000   0.982    11.057  90.434  92.638  95.489 300525.367
+YouTube-8M      gen_near_0.5  infilter    256   0.902   340.986   2.749   5.113   5.592   6863.002
+YouTube-8M    gen_random_0.5      post    500   0.920   183.365   5.485   8.865   9.498  12346.017
+YouTube-8M       gen_far_0.1       ivf 300000   1.000    31.218  31.941  33.080  33.407 100000.000
+YouTube-8M      gen_near_0.1  infilter    256   0.905   345.142   2.685   5.101   5.543   6863.002
+YouTube-8M    gen_random_0.1      post    500   0.902   187.643   5.380   8.685   9.274  12346.017
+YouTube-8M      gen_far_0.01       ivf 300000   1.000   163.990   6.059   6.475   6.652  10000.000
+YouTube-8M     gen_near_0.01 ivf_plain     10   0.955   304.820   3.287   4.112   4.330   6235.502
+YouTube-8M   gen_random_0.01 ivf_plain     50   0.975   465.711   2.108   2.473   2.654   2524.025
+YouTube-8M     gen_far_0.001       ivf     30   0.967  1772.523   0.548   0.774   0.804     31.983
+YouTube-8M    gen_near_0.001 ivf_plain     10   0.922  1219.097   0.824   1.032   1.134    731.352
+YouTube-8M  gen_random_0.001 ivf_plain     50   0.974  1233.673   0.717   1.104   1.135    239.770
+YouTube-8M    gen_far_0.0001 prefilter      0   1.000 34183.651   0.028   0.036   0.047    100.000
+YouTube-8M   gen_near_0.0001 prefilter      0   1.000 14202.579   0.071   0.081   0.088    100.000
+YouTube-8M gen_random_0.0001 prefilter      0   1.000 34345.377   0.028   0.032   0.041    100.000

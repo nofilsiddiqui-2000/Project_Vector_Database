@@ -1,0 +1,11 @@
+Local-selectivity estimate (10 nearest clusters) vs exact, on the queries where the planner uses it; same_class = same far/random/near class as the exact value
+
+   dataset   filters  queries  same_class  median_abs_err  median_rel_err  p90_rel_err  est_ms_median  est_ms_p99
+      SIFT generated     3600      1.0000          0.0001          0.0001       0.0123         0.0412      0.0734
+      Deep generated     3600      1.0000          0.0001          0.0004       0.0140         0.0400      0.0727
+     GloVe generated     3600      1.0000          0.0001          0.0006       0.0170         0.0375      0.0729
+     GloVe      real     1200      0.9933          0.0006          0.0013       0.1704         0.0375      0.0729
+      YFCC generated     3600      0.9997          0.0001          0.0003       0.0118         0.0449      0.0758
+      YFCC      real      146      1.0000          0.0000          0.0000       0.0000         0.0449      0.0758
+YouTube-8M generated     3600      1.0000          0.0000          0.0009       0.0125         0.1644      0.3539
+YouTube-8M      real      324      0.9877          0.0000          0.0000       0.1541         0.1644      0.3539

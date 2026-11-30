@@ -1,0 +1,33 @@
+Mean distance computations per query, fastest setting of each method reaching recall 0.9 (NaN = never reaches it); matches = vectors passing the filter
+
+   dataset   workload  matches  prefilter  post  infilter  ivf_plain    ivf
+      SIFT   near 10%   100000     100000  1548      1124      18743  30451
+      SIFT random 10%   100000     100000  4574      3212       5260   3060
+      SIFT    far 10%   100000     100000   NaN       NaN        NaN 100000
+      SIFT    near 1%    10000      10000  1548      1124       5351   9994
+      SIFT  random 1%    10000      10000 26154      9529        531   1014
+      SIFT     far 1%    10000      10000   NaN       NaN        NaN  10000
+      Deep   near 10%   100000     100000  1491      1093      18237  10508
+      Deep random 10%   100000     100000  4190      1781       2066   3054
+      Deep    far 10%   100000     100000   NaN       NaN        NaN 100000
+      Deep    near 1%    10000      10000  1491      1093       4663   9995
+      Deep  random 1%    10000      10000 23577      8535        494    307
+      Deep     far 1%    10000      10000   NaN       NaN        NaN  10000
+     GloVe   near 10%   118352     118352   712       712       9747  10504
+     GloVe random 10%   118352     118352  4109      1734       2066   3057
+     GloVe    far 10%   118352     118352   NaN       NaN        NaN 100760
+     GloVe    near 1%    11835      11835   804       712       5866  10088
+     GloVe  random 1%    11835      11835 27630      8747        494    305
+     GloVe     far 1%    11835      11835   NaN       NaN        NaN  10841
+      YFCC   near 10%   100000     100000  1417      1047       9794  10508
+      YFCC random 10%   100000     100000  3976      2834       2080   3056
+      YFCC    far 10%   100000     100000   NaN       NaN        NaN 100000
+      YFCC    near 1%    10000      10000  1417      1047       4869   9995
+      YFCC  random 1%    10000      10000 22755      8182        510    307
+      YFCC     far 1%    10000      10000   NaN       NaN        NaN  10000
+YouTube-8M   near 10%   100000     100000 12346      6863      37398  33932
+YouTube-8M random 10%   100000     100000 12346     12606      12511  10366
+YouTube-8M    far 10%   100000     100000   NaN       NaN        NaN 100000
+YouTube-8M    near 1%    10000      10000 12346     12606       6236   9985
+YouTube-8M  random 1%    10000      10000 41279       NaN       2524   3033
+YouTube-8M     far 1%    10000      10000   NaN       NaN        NaN  10000

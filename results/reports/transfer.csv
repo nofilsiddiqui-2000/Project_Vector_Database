@@ -1,0 +1,56 @@
+held_out,planner,trained_on,configs,mean_recall,share_ge_target,mean_ms
+deep1m,always pre-filter,own dataset,all,1.0,1.0,9.70238736710356
+deep1m,global-only planner,own dataset,all,0.9831666666666666,0.9533333333333334,3.6265931340361326
+deep1m,local-aware planner,own dataset,all,0.9681333333333334,0.9256666666666666,1.6337492673483212
+deep1m,"local-aware, reuse distances",own dataset,all,0.9681333333333334,0.9256666666666666,1.631827534127903
+deep1m,reference: per-query oracle,own dataset,all,0.9681666666666666,1.0,1.4782855002655801
+deep1m,global-only planner,other datasets,all,0.9641000000000001,0.9036666666666666,2.3754436676681507
+deep1m,local-aware planner,other datasets,all,0.9812000000000001,0.9603333333333334,1.6735734340618365
+deep1m,"local-aware, reuse distances",other datasets,all,0.9812000000000001,0.9603333333333334,1.6716517008414182
+deep1m,global-only planner,other datasets + calibration,33,0.9641000000000001,0.9036666666666666,2.3754436676681507
+deep1m,local-aware planner,other datasets + calibration,33,0.9812000000000001,0.9603333333333334,1.6735734340618365
+deep1m,"local-aware, reuse distances",other datasets + calibration,33,0.9812000000000001,0.9603333333333334,1.6716517008414182
+glove100,always pre-filter,own dataset,all,1.0,1.0,9.08855617512745
+glove100,global-only planner,own dataset,all,0.9935750000000001,0.98225,4.6285935262421845
+glove100,local-aware planner,own dataset,all,0.9644749999999999,0.91975,2.4881986755135586
+glove100,"local-aware, reuse distances",own dataset,all,0.9644749999999999,0.91975,2.487095650511037
+glove100,reference: per-query oracle,own dataset,all,0.973,1.0,1.6368894748738967
+glove100,global-only planner,other datasets,all,0.9521000000000001,0.8995,2.1493674010562245
+glove100,local-aware planner,other datasets,all,0.9841,0.95925,1.595475650537992
+glove100,"local-aware, reuse distances",other datasets,all,0.9841,0.95925,1.5940004505464458
+glove100,global-only planner,other datasets + calibration,33,0.9521000000000001,0.8995,2.1493674010562245
+glove100,local-aware planner,other datasets + calibration,33,0.9841,0.95925,1.595475650537992
+glove100,"local-aware, reuse distances",other datasets + calibration,33,0.9841,0.95925,1.5940004505464458
+sift1m,always pre-filter,own dataset,all,1.0,1.0,11.946840566679992
+sift1m,global-only planner,own dataset,all,0.9743999999999999,0.9266666666666666,1.7832741675471577
+sift1m,local-aware planner,own dataset,all,0.972,0.931,1.1578272003195405
+sift1m,"local-aware, reuse distances",own dataset,all,0.972,0.931,1.1548560004060466
+sift1m,reference: per-query oracle,own dataset,all,0.9660000000000002,1.0,0.88736316638339
+sift1m,global-only planner,other datasets,all,0.9859666666666665,0.9623333333333334,2.445744334099193
+sift1m,local-aware planner,other datasets,all,0.9825,0.9616666666666667,1.4369268006315299
+sift1m,"local-aware, reuse distances",other datasets,all,0.9825,0.9616666666666667,1.4345347340470955
+sift1m,global-only planner,other datasets + calibration,24,0.9859666666666665,0.9623333333333334,2.445744334099193
+sift1m,local-aware planner,other datasets + calibration,24,0.9794666666666667,0.952,1.4241924339245693
+sift1m,"local-aware, reuse distances",other datasets + calibration,24,0.9794666666666667,0.952,1.4218003673401352
+yfcc1m,always pre-filter,own dataset,all,1.0,1.0,15.994565583266656
+yfcc1m,global-only planner,own dataset,all,0.9726164426383245,0.9290403251015943,3.436801470646553
+yfcc1m,local-aware planner,own dataset,all,0.962363238512035,0.9206001875586121,2.468733730011658
+yfcc1m,"local-aware, reuse distances",own dataset,all,0.962363238512035,0.9206001875586121,2.4659533298949365
+yfcc1m,reference: per-query oracle,own dataset,all,0.9701469209127852,1.0,1.8863054078637682
+yfcc1m,global-only planner,other datasets,all,0.9726164426383245,0.9290403251015943,3.436801470646553
+yfcc1m,local-aware planner,other datasets,all,0.9776492653954361,0.9571741169115349,2.5203504853495566
+yfcc1m,"local-aware, reuse distances",other datasets,all,0.9776492653954361,0.9571741169115349,2.5175700852328347
+yfcc1m,global-only planner,other datasets + calibration,33,0.9726164426383245,0.9290403251015943,3.436801470646553
+yfcc1m,local-aware planner,other datasets + calibration,33,0.9776492653954361,0.9571741169115349,2.5203504853495566
+yfcc1m,"local-aware, reuse distances",other datasets + calibration,33,0.9776492653954361,0.9571741169115349,2.5175700852328347
+yt8m1m,always pre-filter,own dataset,all,1.0,1.0,47.036706134366334
+yt8m1m,global-only planner,own dataset,all,0.964338127384796,0.9142941003815673,10.827428823198778
+yt8m1m,local-aware planner,own dataset,all,0.9579688875843851,0.9090108599941298,9.464921603137643
+yt8m1m,"local-aware, reuse distances",own dataset,all,0.9579688875843851,0.9090108599941298,9.429200176591213
+yt8m1m,reference: per-query oracle,own dataset,all,0.961461696507191,1.0,6.269247695855374
+yt8m1m,global-only planner,other datasets,all,0.9692104490754329,0.9216319342530085,11.052223716089655
+yt8m1m,local-aware planner,other datasets,all,0.8967126504255944,0.8127384796008218,8.785874112552928
+yt8m1m,"local-aware, reuse distances",other datasets,all,0.8967126504255944,0.8127384796008218,8.755878896751058
+yt8m1m,global-only planner,other datasets + calibration,9,0.9819195773407691,0.9556794834164954,16.157041649856037
+yt8m1m,local-aware planner,other datasets + calibration,9,0.977575579688876,0.9495157029644848,12.239013443104234
+yt8m1m,"local-aware, reuse distances",other datasets + calibration,9,0.977575579688876,0.9495157029644848,12.173905400812501

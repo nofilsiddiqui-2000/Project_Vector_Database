@@ -1,0 +1,85 @@
+Generated workloads: fastest configuration with mean recall >= 0.9 (QPS after the name)
+
+mode                              near              random                 far
+target_selectivity                                                            
+0.5000               infilter(32) 2759   infilter(32) 2750      ivf(300000) 41
+0.1000               infilter(32) 4387  ivf_plain(20) 1999      ivf(100000) 98
+0.0100               infilter(32) 4475       ivf(300) 4780     ivf(100000) 509
+0.0010              ivf_plain(10) 5320  prefilter(0) 13987   prefilter(0) 7599
+0.0001              prefilter(0) 33600  prefilter(0) 67474  prefilter(0) 53142
+
+Winners per workload with recall and latency (ms); sel = mean share of matching vectors:
+
+         workload     sel    method  param  recall     qps  p50_ms  p95_ms  p99_ms     ndis
+      gen_far_0.5 0.50000       ivf 300000   0.991    41.0  24.570  28.372  29.190 300573.0
+      gen_far_0.1 0.10000       ivf 100000   1.000    98.0  10.352  11.807  13.299 100000.0
+     gen_far_0.01 0.01000       ivf 100000   1.000   509.0   1.976   2.359   2.438  10000.0
+    gen_far_0.001 0.00100 prefilter      0   1.000  7599.0   0.120   0.217   0.230   1000.0
+   gen_far_0.0001 0.00010 prefilter      0   1.000 53142.0   0.017   0.031   0.036    100.0
+     gen_near_0.5 0.50000  infilter     32   0.923  2759.0   0.367   0.446   0.463   1045.0
+     gen_near_0.1 0.10000  infilter     32   0.924  4387.0   0.232   0.311   0.331   1045.0
+    gen_near_0.01 0.01000  infilter     32   0.919  4475.0   0.228   0.308   0.325   1045.0
+   gen_near_0.001 0.00100 ivf_plain     10   0.936  5320.0   0.191   0.234   0.247    715.0
+  gen_near_0.0001 0.00010 prefilter      0   1.000 33600.0   0.030   0.032   0.032    100.0
+   gen_random_0.5 0.50000  infilter     32   0.907  2750.0   0.370   0.451   0.467   1045.0
+   gen_random_0.1 0.10000 ivf_plain     20   0.931  1999.0   0.497   0.604   0.651   2081.0
+  gen_random_0.01 0.01000       ivf    300   0.908  4780.0   0.209   0.232   0.258    307.0
+ gen_random_0.001 0.00100 prefilter      0   1.000 13987.0   0.070   0.075   0.086   1000.0
+gen_random_0.0001 0.00010 prefilter      0   1.000 67474.0   0.015   0.016   0.020    100.0
+    real_official 0.01642       ivf    300   0.928  1955.0   0.363   1.463   1.716    256.0
+
+Best QPS reaching the target, per method (blank = never reaches it):
+
+method             infilter     ivf  ivf_plain    post  prefilter
+workload                                                         
+gen_far_0.0001          NaN  3273.0        NaN     NaN    53142.0
+gen_far_0.001           NaN  2128.0        NaN     NaN     7599.0
+gen_far_0.01            NaN   509.0        NaN     NaN      270.0
+gen_far_0.1             NaN    98.0        NaN     NaN       52.0
+gen_far_0.5             NaN    41.0        NaN     NaN       16.0
+gen_near_0.0001       913.0  2584.0     9838.0   251.0    33600.0
+gen_near_0.001       2763.0  1455.0     5320.0  1908.0     4639.0
+gen_near_0.01        4475.0   411.0     1659.0  3253.0      263.0
+gen_near_0.1         4387.0   890.0     1724.0  3172.0       52.0
+gen_near_0.5         2759.0  1013.0     1853.0  2228.0       16.0
+gen_random_0.0001       NaN   564.0        NaN     NaN    67474.0
+gen_random_0.001        NaN  3608.0     2435.0     NaN    13987.0
+gen_random_0.01       496.0  4780.0     4250.0   115.0      323.0
+gen_random_0.1       1580.0  1322.0     1999.0  1059.0       51.0
+gen_random_0.5       2750.0   611.0     1117.0  2256.0       16.0
+real_official           NaN  1955.0      896.0     NaN      292.0
+
+Estimator accuracy (local = share of matches among the vectors of the 10 nearest clusters):
+
+                   sel_true  global_est  local_true  local_est  median_abs_err  p90_abs_err     corr
+workload                                                                                            
+gen_far_0.0001      0.00010     0.00010     0.00000    0.00000         0.00000      0.00000  1.00000
+gen_far_0.001       0.00100     0.00100     0.00000    0.00000         0.00000      0.00000  1.00000
+gen_far_0.01        0.01000     0.01000     0.00000    0.00000         0.00000      0.00000  1.00000
+gen_far_0.1         0.10000     0.09997     0.00000    0.00000         0.00000      0.00000  1.00000
+gen_far_0.5         0.50000     0.49996     0.00025    0.00025         0.00000      0.00000  0.99998
+gen_near_0.0001     0.00010     0.00010     0.00726    0.00709         0.00041      0.00104  0.97305
+gen_near_0.001      0.00100     0.00100     0.06954    0.06920         0.00060      0.00193  0.99891
+gen_near_0.01       0.01000     0.01000     0.45196    0.45156         0.00050      0.00139  0.99998
+gen_near_0.1        0.10000     0.10000     0.93778    0.93749         0.00034      0.00091  0.99995
+gen_near_0.5        0.50000     0.49998     0.99844    0.99838         0.00015      0.00046  0.98696
+gen_random_0.0001   0.00010     0.00010     0.00009    0.00010         0.00008      0.00012  0.08306
+gen_random_0.001    0.00100     0.00099     0.00097    0.00100         0.00019      0.00048  0.42334
+gen_random_0.01     0.01000     0.00993     0.01025    0.01001         0.00045      0.00103  0.83185
+gen_random_0.1      0.10000     0.09998     0.10016    0.10016         0.00039      0.00098  0.98108
+gen_random_0.5      0.50000     0.50000     0.50039    0.50039         0.00000      0.00000  1.00000
+real_official       0.01642     0.01637     0.00238    0.00161         0.00000      0.00103  0.99982
+
+Planner estimator cost per query: mean 0.045 ms, p99 0.076 ms, max 0.086 ms
+
+Index build time and size:
+
+yfcc1m: 1000000 vectors x 192 dims = 768 MB of raw vectors
+                               structure  build_s  size_mb
+                  HNSW (vectors + graph)   139.59 1040.130
+IVF (centroids + lists with the vectors)     7.21  776.772
+           filter-aware IVF: + summaries      NaN   35.125
+               filter-aware IVF: + cache      NaN    4.000
+      pre-filter (shares HNSW's vectors)      NaN    0.000
+Memory of the run (MB): after_load_mb 1000, after_hnsw_mb 1271, after_ivf_mb 2291, after_prefilter_mb 2291, peak 2718
+(plain IVF and filter-aware IVF share one clustering; the build time covers both)
