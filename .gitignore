@@ -59,10 +59,15 @@ docs/*
 !docs/report/figures/
 !docs/report/figures/*.pdf
 
-# LaTeX build files
+# LaTeX build files (docs/report: only main.tex, refs.bib, figures/ and the final main.pdf are kept)
 *.aux
 *.bbl
 *.blg
 *.log
 *.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+docs/report/page-*.png
 progress_report.txt
