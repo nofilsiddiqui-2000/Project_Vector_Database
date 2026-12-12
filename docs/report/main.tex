@@ -1,10 +1,13 @@
-% COEN 6317 final project report (ACM sigconf, at most 6 pages + references).
-% Every number in this file comes from results/tables/*.txt or results/bench/ of the repository.
-% Compile: pdflatex main, bibtex main, pdflatex main, pdflatex main  (or upload to Overleaf).
+% COEN 6317 final project report (ACM sigconf, at most 6 pages + references; appendix after the references).
+% Every number in this file comes from results/tables/*.txt, results/reports/*.txt or the recorded runs in
+% results/bench/ (read with planner/evaluate.py). No number is typed from memory.
+% Compile: pdflatex main, bibtex main, pdflatex main, pdflatex main  (or upload the folder to Overleaf).
 \documentclass[sigconf,nonacm]{acmart}
 \settopmatter{printfolios=true}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 \newcommand{\ours}{local-aware planner}
 \newcommand{\gonly}{global-only planner}
@@ -20,89 +23,93 @@
 \affiliation{\institution{Concordia University}\city{Montreal}\country{Canada}}
 
 \begin{abstract}
-A filtered vector query asks for the nearest vectors that also pass a filter on their attributes.
-Vector databases choose a search strategy for such a query from the share of all vectors that pass the
-filter (its \emph{global selectivity}). We show that this is not enough: \emph{where} the matching vectors
-lie relative to the query matters as much as how many there are. With the same 10\% filter on SIFT, HNSW
-with in-filtering reaches recall 1.0 when the matches lie near the query and 0.0 when they lie far
-from it. We add small per-cluster attribute summaries to an IVF index. They let us estimate, in about
-0.04\,ms, the share of matches among the vectors near the query (\emph{local selectivity}), and they let an
-IVF search skip clusters that hold no matches. A lookup table, learned from measured runs, then picks the
-cheapest of 33 (method, parameter) settings that reaches mean recall 0.9. On five datasets of about one
-million vectors each, our planner is 1.14--2.22$\times$ faster than the same planner without the local
-estimate, at mean recall 0.958--0.972, and within 3\% of a reference that knows each workload in
-advance. On real-label filters it is 1.8--16.6$\times$ faster, but its recall drops to 0.914--0.949.
+A filtered vector query asks for the nearest vectors that also pass a filter on their attributes. Vector
+databases usually pick a search method for such a query from the share of all vectors that pass the filter
+(the \emph{global selectivity}). We show that this is not enough: it also matters \emph{where} the matching
+vectors lie, compared to the query. In our first test on SIFT, two filters that each match 10\% of the vectors
+gave HNSW recall 1.0 when the matches were near the query and 0.0 when they were far from it. We add small
+per-cluster summaries (label counts and histograms) to an IVF index. From them we estimate, in about 0.04\,ms, the share of matches
+among the vectors near the query (the \emph{local selectivity}). The same summaries let an IVF search skip
+clusters that hold no matches. A lookup table, filled from measured runs, then picks the cheapest of 33
+(method, parameter) settings that reached mean recall 0.9 on training queries in the same situation. On five datasets of about
+one million vectors, our planner is 1.14--2.22$\times$ faster than the same planner without the local
+estimate, with mean recall 0.958--0.972. All of this gain comes from filters whose matches are near the
+query or spread at random. On real-label filters it is 1.8--16.6$\times$ faster, but mean recall drops to
+0.914--0.949.
 \end{abstract}
 
 \maketitle
 
 % ---------------------------------------------------------------------------------------------------
 \section{Problem and Motivation}
-A vector database stores items such as images, words or videos as vectors and returns the $k$ vectors
-closest to a query vector. Many queries also carry a \emph{filter} on attributes, for example ``the 10
-photos most similar to this one, among photos tagged \texttt{canada}''. The answer is then the $k$ nearest
-vectors \emph{among those that pass the filter}. Four common ways to answer such a query are:
+A vector database stores items such as images, words or videos as vectors. A query returns the $k$
+vectors closest to a query vector. Many queries also have a \emph{filter} on attributes, for example
+``the 10 videos most similar to this one, among videos with the label \emph{Car}''. The answer is then the
+$k$ nearest vectors \emph{among the vectors that pass the filter}. We use four common ways to answer such a query:
 \begin{itemize}
-\item \textbf{Pre-filter}: find all matching vectors and compare the query with each one. It is exact,
-but its cost grows with the number of matches.
-\item \textbf{HNSW post-filter} (parameter $k'$): search a graph index for $k'$ candidates, then drop the
-ones that fail the filter. It fails when few candidates match.
-\item \textbf{HNSW in-filter} (parameter efSearch): walk the graph but only return matching vectors. The
-walk moves toward the query, so it fails when the matches are far from it.
-\item \textbf{IVF filtering} (parameter nprobe): scan the clusters nearest to the query and keep the
-matches. It fails when the matches are not in those clusters.
+\item \textbf{Pre-filter}: compare the query with every vector that passes. It is exact, but its cost
+grows with the number of matches.
+\item \textbf{HNSW post-filter} (parameter $k'$): find $k'$ candidates in a graph index, then drop
+the ones that fail the filter. It fails when few candidates pass.
+\item \textbf{HNSW in-filter} (parameter efSearch): walk the graph, but return only vectors that pass.
+\item \textbf{IVF filtering} (parameter nprobe): scan the nprobe clusters nearest to the query and keep
+the vectors that pass.
 \end{itemize}
-No strategy is best for every query, so systems such as Milvus~\cite{wang2021milvus} and
-AnalyticDB-V~\cite{wei2020analyticdbv} pick one per query with a cost model driven by the estimated number
-of matches, i.e.\ the global selectivity. Our pilot study on SIFT showed the weak point of this choice:
-two filters that each match exactly 10\% of the vectors gave HNSW in-filtering a recall of 1.000 (efSearch
-256) when the matches were the regions nearest the query, and 0.000 (even at efSearch 1024) when they were
-the regions farthest from it. The number of matches was the same; only their location differed.
+No method is best for every query. Systems such as Milvus~\cite{wang2021milvus} and
+AnalyticDB-V~\cite{wei2020analyticdbv} pick a method per query with a cost model that uses the estimated
+number of matches, that is, the global selectivity.
 
-\textbf{Goal.} We ask whether a cheap estimate of \emph{where} the matches are can improve the choice of
-strategy per query, and whether it saves more time than it costs. Our contributions are:
-(1)~a filter-aware IVF index whose per-cluster summaries both estimate the local selectivity and let the
-search skip clusters without matches;
-(2)~an estimator that classifies each query's matches as \emph{near}, \emph{random} or \emph{far};
-(3)~a per-query planner learned from measured runs; and
-(4)~an evaluation on five dataset families with generated and real-label filters, always reporting recall
+\textbf{A first test.} Before the main project we ran a small test on SIFT (200 queries). We grouped the
+vectors into 1000 regions with $k$-means and built two filters per query that each match exactly 10\% of the
+vectors. In the \emph{near} filter the matches are in the regions closest to the query; in the \emph{far}
+filter they are in the regions farthest from it. HNSW in-filter reached recall 1.000 on the near filter
+(from efSearch 256 on). On the far filter its recall was 0.000 at every efSearch from 16 to 1024, although it
+computed the same number of distances (14,674 per query at efSearch 1024). The walk goes toward the query,
+and no vector there passes the filter. The two filters have the same global selectivity, so a planner that
+only looks at the number of matches cannot tell them apart.
+
+\textbf{Goal and contributions.} We ask whether a cheap estimate of \emph{where} the matches are helps to
+choose the method per query, and whether it saves more time than it costs. We contribute:
+(1)~a filter-aware IVF index whose per-cluster counts both estimate the local selectivity and let the search
+skip clusters with no matches;
+(2)~an estimator that labels each query's matches as \emph{near}, \emph{random} or \emph{far};
+(3)~a per-query planner filled from measured runs; and
+(4)~an evaluation on five dataset families, with generated and real-label filters, that always reports recall
 together with speed.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Related Approaches}
-\textbf{Indexes.} HNSW~\cite{malkov2020hnsw} builds a layered proximity graph and answers a query with a
-greedy walk; efSearch trades speed for recall. IVF~\cite{jegou2011pq} groups vectors into $k$-means
-clusters and scans only the nprobe clusters nearest to the query. FAISS~\cite{douze2024faiss} implements
-both, and supports filters through an \texttt{IDSelector} that skips non-matching ids. We use these
-standard indexes as baselines and as building blocks.
+\textbf{Indexes.} HNSW~\cite{malkov2020hnsw} builds a layered graph and answers a query with a greedy walk;
+efSearch trades speed for recall. IVF~\cite{jegou2011pq} groups the vectors into $k$-means clusters and
+scans only the nprobe clusters nearest to the query. FAISS~\cite{douze2024faiss} implements both and accepts
+a filter as an \texttt{IDSelector}. We use these standard indexes as baselines and as building blocks.
 
 \textbf{Filter-aware indexes.} Filtered-DiskANN~\cite{gollapudi2023filtered} builds graphs in which vectors
-that share a label stay connected; it targets equality filters on labels known at build time.
-ACORN~\cite{patel2024acorn} densifies the HNSW graph so that a walk restricted to matching vectors stays
-connected for any predicate. NHQ~\cite{wang2023nhq} fuses vector and attribute distances into one graph,
-and SeRF~\cite{zuo2024serf} targets range filters. CAPS~\cite{gupta2023caps} is closest to our index: it
-partitions vectors by clustering and then by attribute, so a search can skip partitions without matches.
-These works build a better \emph{single} index. We instead keep standard indexes and choose \emph{which}
-strategy to run, per query. ACORN also reports that pre-filtering wins at very low selectivity and that
-query--filter correlation affects results, which supports our motivation.
+that share a label stay connected. ACORN~\cite{patel2024acorn} builds a denser HNSW graph so that a walk over
+only the matching vectors stays connected for any filter. NHQ~\cite{wang2023nhq} joins vector and attribute
+distance in one graph, and SeRF~\cite{zuo2024serf} targets range filters. CAPS~\cite{gupta2023caps} is the
+closest to our index: it splits the data by cluster and then by attribute, so a search can skip parts with
+no matches. These works build one better index. We keep standard indexes and instead choose \emph{which}
+method to run for each query. We did not compare with these indexes: ACORN is not part of the FAISS
+version we used (1.15.1).
 
 \textbf{Plan selection.} Milvus~\cite{wang2021milvus} and AnalyticDB-V~\cite{wei2020analyticdbv} choose
-between pre-filtering and search-then-filter plans with a cost model based on the estimated number of
-matches in the whole database. This is the decision we extend. Our \emph{global-only} baseline below is our
-own stand-in for this practice (the same planner without the local estimate), not Milvus itself.
+between pre-filter and search-then-filter plans with a cost model based on the estimated number of matches
+in the whole database. This is the decision we extend. Our \emph{\gonly} baseline is our own copy of this
+idea (our planner without the local estimate). It is not Milvus itself.
 
 \textbf{Benchmarks.} The NeurIPS'23 Big-ANN competition~\cite{simhadri2024bigann} has a filtered track on
-YFCC~\cite{thomee2016yfcc}; we use its data and official query filters.
+YFCC~\cite{thomee2016yfcc}. We use its data and its official query filters.
 
 % ---------------------------------------------------------------------------------------------------
 \section{System Design}
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/architecture.pdf}
-  \caption{Architecture. Offline (top), once per dataset: $k$-means clustering, IVF lists, the per-cluster
+  \includegraphics[width=0.88\textwidth]{figures/architecture.pdf}
+  \caption{Architecture. Offline (top), once per dataset: $k$-means clustering, IVF lists, per-cluster
   summaries and an HNSW graph are built, and all 33 settings are timed on training queries to fill the
   planner's lookup table. Per query (bottom): a global estimate, a local estimate over the 10 nearest
-  clusters (skipped when fewer than 0.3\% of the vectors match), a table lookup, then one search method.
+  clusters (skipped when fewer than about 0.3\% of the vectors match), a table lookup, then one search method.
   Purple boxes are our contribution.}
   \Description{Block diagram with an offline band and a per-query flow.}
   \label{fig:arch}
@@ -111,153 +118,160 @@ YFCC~\cite{thomee2016yfcc}; we use its data and official query filters.
 Figure~\ref{fig:arch} shows the system. It has three parts.
 
 \textbf{A. Filter-aware IVF index.} We cluster the vectors with $k$-means into nlist $=1000$ clusters and
-store them in a FAISS \texttt{IndexIVFFlat}. For every cluster we also keep a summary of each attribute:
-for a categorical attribute, how many vectors in the cluster carry each label (a sparse table when there
-are many labels, as for the about 200K YFCC tags); for a numeric attribute, a 64-bin equal-frequency
-histogram. A filter is an AND of clauses (label in a set, all labels of a set, or a numeric range). From the
-summaries we compute, for every cluster, the \emph{expected} number of matching vectors.
-Our search visits the clusters in order of distance to the query, \emph{skips} clusters whose expected
-number of matches is zero, and stops once about \emph{budget} matching vectors are expected to have been
-seen. Distances are computed only for vectors that pass the filter. Counting matches instead of clusters
-matters: when the matches are far, the nearest clusters hold none, and a plain IVF search wastes all its
-probes on them.
+store them in a FAISS \texttt{IndexIVFFlat}. For every cluster we also keep a \emph{summary} of each
+attribute. For a label attribute, it is the number of vectors in the cluster that carry each label (stored
+as a sparse table when there are many labels, as for the about 200K YFCC tags). For a number attribute, it
+is a 64-bin histogram; the bin edges are cut once over the whole dataset so that each bin holds 1/64 of all
+vectors. A filter is an AND of clauses: a number range, ``has any of these labels'', or ``has all of these
+labels''. From the summaries we compute the \emph{expected} number of matches in each cluster: for each
+clause we take the share of the cluster that passes it, multiply the shares, and multiply by the cluster
+size.
 
-\textbf{B. Estimator.} For a query $q$ and filter $f$, the \emph{global selectivity} $g$ is the estimated
-share of all vectors that match; it comes from whole-database counts and costs about 0.005\,ms. The
-\emph{local selectivity} $\ell$ is the estimated share of matches among the vectors of the 10 clusters
-nearest to $q$, computed from their summaries. The ratio $r=\ell/g$ tells where the matches are:
-$r<0.3$ means \emph{far}, $0.3\le r\le1.4$ \emph{random} and $r>1.4$ \emph{near}. The estimator
-assumes that the clauses of an AND are independent inside a cluster, and that numeric values are spread
-evenly inside a histogram bin.
+Our search visits the clusters in order of distance to the query. It \emph{skips} every cluster whose
+expected number of matches is zero, and it stops once the clusters it has opened are expected to hold
+\emph{budget} matching vectors. It computes distances only for vectors that pass the filter. We count
+matches, not clusters, on purpose: when the matches are far, the nearest clusters hold none, and a plain IVF
+search spends all its nprobe clusters on them.
 
-\textbf{C. Planner.} The planner is a lookup table. Global selectivity is split into 5 levels (edges at
-$10^{-3.5}$, $10^{-2.5}$, $10^{-1.5}$ and $10^{-0.75}$), and each level is split into the 3 ratio
-classes. For every cell we store the cheapest of 33 measured (method, parameter) settings whose
-\emph{mean} recall@10 on the training queries of that cell is at least 0.9. The settings are: pre-filter;
-post-filter with $k'\in\{10,\dots,2000\}$ (8 values); in-filter with efSearch $\in\{16,\dots,1024\}$ (7);
-plain IVF with nprobe $\in\{1,\dots,200\}$ (8); and our IVF with budget $\in\{30,\dots,300000\}$ (9).
-When $g<10^{-2.5}$ (about 0.3\%) the planner stops after the global estimate, since pre-filter is the
-cheapest answer there anyway. The proposal described this part as ``a simple cost model fitted on sample
-timings''; the table is such a model in its simplest form: it stores the measured cheapest choice for
-each situation, which keeps every decision explainable.
+\textbf{B. Estimator.} For a query $q$ and a filter $f$, the \emph{global selectivity} $g$ is the estimated
+share of all vectors that pass. It comes from whole-database counts. The \emph{local selectivity} $\ell$ is
+the estimated share of matches among the vectors of the 10 clusters nearest to $q$, from their summaries.
+The ratio $r=\ell/g$ tells where the matches are: $r<0.3$ is \emph{far}, $0.3\le r<1.4$ is \emph{random}
+and $r\ge1.4$ is \emph{near}. For example, for SIFT test query 1 with a near 10\% filter, $g=0.100$ and
+$\ell=0.909$ (the exact local share is 0.910), so $r=9.09$ and the query is near. With its far 10\% filter,
+$\ell=0$ and $r=0$. The cut-offs 0.3 and 1.4 are fixed in the code and are the same for all datasets; we did
+not try other values. The recorded runs show why they separate the cases: the median ratio is 0.00--0.11 for far
+filters and 0.99--1.02 for random filters on all datasets, and for near filters it is 1.89--2.00 at 50\%
+selectivity and 6.1--9.4 at 10\%. (At 50\% a near ratio cannot be above 2, because $\ell\le 1$.)
+The estimator assumes that the clauses of an AND are independent inside a cluster, and that number values
+are spread evenly inside a histogram bin.
+
+\textbf{C. Planner.} The planner is a lookup table. The global selectivity is split into 5 levels (edges at
+$10^{-3.5}$, $10^{-2.5}$, $10^{-1.5}$ and $10^{-0.75}$, about 0.03\%, 0.3\%, 3.2\% and 17.8\%). In the two
+lowest levels so few vectors match that the planner stops after the global estimate; each of these levels
+is one cell. The three higher levels are each split into far, random and near, so the table has 11 cells.
+The 33 settings are: pre-filter; post-filter with $k'\in\{10,\dots,2000\}$ (8 values); in-filter with
+efSearch $\in\{16,\dots,1024\}$ (7); plain IVF with nprobe $\in\{1,\dots,200\}$ (8); and our IVF with
+budget $\in\{30,\dots,300000\}$ (9). To fill a cell, we take the training queries that fall in it, average
+the recorded recall@10 and time of each setting over them, and keep the fastest setting whose \emph{mean}
+recall is at least 0.9. For example, SIFT's cell ``3.2--17.8\%, near'' holds HNSW in-filter with efSearch 32.
+The proposal described this part as ``a simple cost model fitted on sample timings''. The table is that model
+in its simplest form: it stores the measured cheapest choice for each situation, and every entry can be
+checked by hand.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Implementation}
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
-  \includegraphics[width=0.72\textwidth]{figures/implementation.pdf}
+  \includegraphics[width=\columnwidth]{figures/implementation.pdf}
   \caption{Modules, main classes and functions. Purple: our contribution; grey: experiment code;
   blue: external libraries.}
   \Description{Module diagram of the Python code base.}
   \label{fig:impl}
-\end{figure*}
+\end{figure}
 
 {\sloppy
-The system is written in Python 3.14 on top of FAISS~1.15 (C++), NumPy and pandas
+The system is written in Python 3.14 on top of FAISS 1.15.1 (C++), NumPy and pandas
 (Figure~\ref{fig:impl}).
-\texttt{index/ivf\_summary.py} holds class \texttt{FilterAwareIVF}: \texttt{build} (clustering, IVF lists,
-summaries), \texttt{estimate\_global\_fast}, \texttt{local\_selectivity\_fast}, \texttt{search\_filtered}
-(our search) and \texttt{search\_plain} (standard IVF filtering). Both IVF searches call FAISS's
-\texttt{search\_preassigned} with our own list of clusters, so the scan itself runs in C++.
-\texttt{planner/planner.py} holds class \texttt{Planner} (\texttt{fit}, \texttt{lookup}, \texttt{plan}).
-\texttt{baselines/} wraps pre-filter and the two HNSW strategies; filters reach FAISS as an
-\texttt{IDSelectorBitmap}. \texttt{data/} reads the five datasets, builds the filters and computes exact
+\texttt{index/ivf\_summary.py} holds the class \texttt{FilterAwareIVF}: \texttt{build} (clustering, IVF
+lists, summaries), \texttt{estimate\_global\_fast}, \texttt{local\_selectivity\_fast},
+\texttt{search\_filtered} (our search) and \texttt{search\_plain} (standard IVF filtering). Both IVF searches
+call FAISS's \texttt{search\_preassigned} with our own list of clusters, so the scan runs in C++.
+\texttt{planner/planner.py} holds the class \texttt{Planner} (\texttt{fit}, \texttt{lookup}, \texttt{plan}).
+\texttt{baselines/} wraps pre-filter and the two HNSW methods; a filter reaches FAISS as an
+\texttt{IDSelectorBitmap}. \texttt{data/} reads the five datasets, builds the filters and computes the exact
 filtered ground truth. \texttt{bench/runner.py} times every setting on every query, and
-\texttt{planner/evaluate.py} replays the planners on the recorded runs. \texttt{plots/} rebuilds every
-figure and table of this report from the saved results with one command. The repository has 122
-automated tests.\par}
+\texttt{planner/evaluate.py} replays the planners on the recorded runs. \texttt{plots/} rebuilds every figure
+and table of this report from the saved results with one command. The repository has 128 automated tests;
+all pass.\par}
 
-\begin{table}[t]
-  \caption{Build cost (16 threads). Our summaries add 1.6--5.0\% to the plain IVF index.}
-  \label{tab:build}
-  \small
-  \begin{tabular}{lrrrr}
-    \toprule
-    Dataset & HNSW (s) & IVF + summ. (s) & Summ. (MB) & Extra \\
-    \midrule
-    SIFT       & 102.8  & 5.3  & 4.5  & 1.6\% \\
-    Deep       & 101.0  & 5.7  & 4.5  & 2.2\% \\
-    GloVe      & 217.4  & 6.0  & 5.0  & 1.9\% \\
-    YFCC       & 139.6  & 7.2  & 35.1 & 5.0\% \\
-    YouTube-8M & 1368.2 & 20.4 & 20.0 & 1.7\% \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Table~\ref{tab:build} gives the build cost. The IVF index with summaries is built in 5--20\,s, against
-101--1368\,s for HNSW. The summaries take 4.5--35\,MB; YFCC is the largest because of its many tags.
-``Extra'' also counts small matrices derived from the summaries (4--50\,MB) that answer a clause with one
-matrix--vector product.
+\textbf{Build cost.} With 16 threads, the IVF index with summaries is built in 5.3--20.4\,s per dataset,
+against 101--1368\,s for HNSW. The summaries take 4.5--35.1\,MB (YFCC is the largest because of its many
+tags). With a small cache of derived matrices, they add 1.6--5.0\% to the size of a plain IVF index.
+Table~\ref{tab:build} in the appendix gives the numbers per dataset.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Experimental Evaluation}
-\subsection{Setup}
-\textbf{Datasets.} Five families of about one million vectors each: SIFT (128-d), Deep~\cite{babenko2016deep}
-(96-d), GloVe~\cite{pennington2014glove} (Twitter, 1,183,517 words, 100-d, normalized), YFCC (192-d, the
-Big-ANN'23 filtered subset~\cite{simhadri2024bigann}) and YouTube-8M~\cite{abuelhaija2016yt8m} (1024-d
-video features).
+\subsection{Setup}\label{sec:setup}
+\textbf{Datasets.} Five families of about one million vectors each: SIFT (128 dimensions),
+Deep~\cite{babenko2016deep} (96), GloVe~\cite{pennington2014glove} (100; 1,183,517 Twitter words,
+normalized), YFCC (192, the Big-ANN'23 filtered subset~\cite{simhadri2024bigann}) and
+YouTube-8M~\cite{abuelhaija2016yt8m} (1024, video features).
 
-\textbf{Workloads.} \emph{Generated}: on every dataset, filters matching exactly 50, 10, 1, 0.1 or 0.01\%
-of the vectors, in three modes: \emph{random} (a uniform random subset), \emph{near} and \emph{far} (whole
-$k$-means regions taken in order of closeness to the query, nearest or farthest first). That gives
-15 workloads per dataset. \emph{Real labels}: GloVe words among the 50, 10, 1, 0.1 or 0.01\% most frequent
-(a numeric range on frequency rank; 5 workloads); YFCC official 1--2 tag AND filters (1 workload);
-YouTube-8M one of the query video's own classes, and two of them with AND (2 workloads). Each workload has
-400 queries and exact top-100 ground truth: 83 workloads, 33,200 queries, each run with all 33 settings.
+\textbf{Generated filters.} On every dataset we give each vector two extra attributes: a \emph{region}
+(its cluster in a separate $k$-means with 1000 regions, not the clustering of our index) and a random number
+$u$ between 0 and 1. A \emph{random} filter is $u\le t$. A \emph{near} filter is ``region in $R$ AND
+$u\le t$'', where $R$ holds the regions closest to the query, added until they hold enough vectors. A
+\emph{far} filter takes the farthest regions instead. In every case $t$ is set so that exactly 50, 10, 1, 0.1
+or 0.01\% of the vectors match. This gives 15 workloads per dataset. For example, on SIFT the far 10\%
+filters start, for every query, at the 916th to 940th region by distance (out of 1000).
 
-\textbf{Measurement.} Recall@10 against the exact filtered top-10, always reported with speed. Every
-search runs on one CPU thread. Each setting runs over the whole query list after 5 warm-up queries; the
-list is repeated 3 times and the median time per query is kept. The matching ids are given to every method
-for free (a real system gets them from an attribute index). The planner's time always includes its
-estimator. HNSW uses $M=32$, efConstruction $=200$; on YouTube-8M we used $M=64$, efConstruction $=500$,
-because $M=32$ reached only 0.875 recall even without a filter.
-Queries with an even id train the planners and those with an odd id test them, so no query vector
-appears in both. Planners are evaluated by \emph{replay}: we look up the recorded recall and time of the
-setting each planner picks for each test query.
+\textbf{Real-label filters.} GloVe: the words among the 50, 10, 1, 0.1 or 0.01\% most frequent (a range on the
+frequency rank; 5 workloads). YFCC: the official 1--2 tag filters, where all tags must match (1 workload).
+YouTube-8M: one of the query video's own classes, or two of them with AND (2 workloads).
 
-\textbf{Planners compared.} \emph{Always pre-filter} (exact); the \emph{\gonly} (the same table, built and
-used without the ratio; this mimics choosing by selectivity only); our \emph{\ours}. Two references that a
-real system cannot achieve: \emph{best per workload} (knows which workload a query comes from and uses its
-best setting) and the \emph{per-query oracle} (the fastest setting reaching 0.9 for each query).
+Each workload has 400 queries with exact top-100 ground truth: 83 workloads and 33,200 queries in total. Every
+query was run with all 33 settings.
+
+\textbf{Measurement.} We report recall@10 against the exact filtered top-10, always next to the time. Every
+search runs on one CPU thread. Each setting runs over the whole list of 400 queries, after 5 untimed warm-up
+queries. The list is run 3 times and we keep the median time of each query. The ids of the matching vectors
+are given to every method for free (a real system would get them from an attribute index). A planner's time
+always includes its estimator. HNSW uses $M=32$ and efConstruction $=200$. On YouTube-8M we used $M=64$ and
+efConstruction $=500$, because with $M=32$ even unfiltered search reached only recall 0.875.
+Queries with an even id are training queries and fill the tables; queries with an odd id are test queries.
+All results below are on test queries (200 per workload).
+We evaluate planners by \emph{replay}: for each test query we look up the recorded recall and time of the
+setting the planner picks, and add the planner's own estimator time. So all planners are judged on the same
+recorded searches.
+
+\textbf{Planners compared.} \emph{Always pre-filter} (exact). The \emph{\gonly}: the same table, filled
+and used without the ratio, so it has one cell per selectivity level; this copies choosing by the number of
+matches only. Our \emph{\ours}. Two references that a real system cannot use: \emph{best per workload} (it
+is told which workload a query comes from and uses that workload's best setting) and the \emph{per-query
+oracle} (the fastest setting that reached 0.9 for each single query).
 
 \subsection{Location changes the best method}
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/e3_correlation.pdf}
+  \includegraphics[width=0.88\textwidth]{figures/e3_correlation.pdf}
   \caption{Best queries per second at mean recall $\ge 0.9$ for each method, with 10\% (top) and 1\%
-  (bottom) of the vectors matching, when the matches lie near the query, at random, or far from it.
-  An $\times$ marks a method that never reaches 0.9 with any parameter tried.}
+  (bottom) of the vectors matching, when the matches are near the query, at random, or far from it
+  (log scale). An $\times$ marks a method that never reaches 0.9 with any parameter we tried.}
   \Description{Grouped bar charts, one panel per dataset and selectivity.}
   \label{fig:corr}
 \end{figure*}
 
-Figure~\ref{fig:corr} shows that, at the same selectivity, the fastest method depends on where the
-matches are. \textbf{Near} matches favour HNSW in-filtering (it is the fastest method on 14 of the 15 near workloads at
-1--50\%): on SIFT at 10\% it reaches 0.9 with 1,124
-distance computations per query, against 100,000 for pre-filter. \textbf{Far} matches break every method
-that searches near the query: HNSW post-filter, HNSW in-filter and plain IVF never reach 0.9 on any of the
-five datasets at 10\% or 1\%. Only pre-filter and our filter-aware IVF do, because our search skips the
-empty clusters near the query and goes straight to the clusters that hold matches. It computes the same
-number of distances as pre-filter (e.g.\ 100,000 at 10\% on SIFT) but is faster: on SIFT far 10\% it runs
-120 queries per second against 71 for pre-filter. We attribute this to memory access: our search reads
-the matches cluster by cluster from contiguous IVF lists. \textbf{Random} matches at 1\% favour IVF
-(plain or ours) on all five datasets; at 10\% the winner varies (IVF, HNSW in-filter or, on YouTube-8M,
-post-filter). At 0.01\%, pre-filter wins every workload, since it only compares 100 vectors; at 0.1\% it
-wins 9 of the 15, and IVF wins the rest.
+Figure~\ref{fig:corr} shows that, at the same selectivity, the fastest method depends on where the matches
+are. To read it, we took for each workload and method the fastest setting whose mean recall over the 400
+queries is at least 0.9, and counted its distance computations.
+
+\textbf{Near matches} favour HNSW in-filter: it is the fastest method on 14 of the 15 near workloads at
+1--50\%. On SIFT at 10\% it reaches 0.9 with 1,124 distances per query, while pre-filter computes 100,000.
+Around the query most vectors pass (91\% in the 10 nearest clusters for SIFT query 1), so a short walk
+already finds 10 matches.
+
+\textbf{Far matches} break every method that searches around the query. HNSW post-filter, HNSW in-filter and
+plain IVF never reach 0.9 on far 1\% and 10\% filters, on any of the five datasets. On SIFT far 10\%, their
+best mean recall over all settings is 0.000 (post-filter), 0.000 (in-filter) and 0.002 (plain IVF): plain
+IVF opens at most 200 of 1000 clusters, and the matches start around the 916th region. Only pre-filter and our
+IVF reach 0.9, because our search skips the empty clusters near the query. With budget 100,000 it computes
+the same 100,000 distances as pre-filter, but it is faster: 120 against 70 queries per second on SIFT far
+10\%. The recorded runs point to the reason. Pre-filter goes through all 1,000,000 ids and tests each one
+against the filter. Our search only goes through the lists of the clusters that hold matches. When the
+matches are spread over all clusters, this advantage disappears: on SIFT test query 1, our IVF with budget
+100,000 takes 8.3\,ms on the far 10\% filter but 17.4\,ms on the random 10\% filter, close to pre-filter's
+16.7\,ms, for the same 100,000 distances.
+
+\textbf{Random matches} at 1\% favour IVF (plain or ours) on all five datasets. On SIFT, plain IVF
+scans the 50 nearest of 1000 clusters and computes only 531 distances. At 10\% the winner differs by dataset (IVF, HNSW in-filter, or
+post-filter on YouTube-8M). At 0.01\% pre-filter wins every workload, since it compares only 100 vectors; at
+0.1\% it wins 9 of the 15.
 
 \subsection{Main result: planners}
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.62\textwidth]{figures/e6_planners.pdf}
-  \caption{Planners on the test queries of all workloads of each dataset. Top: mean time per query
-  (log scale, estimator included). Bottom: mean recall@10; the dashed line is the 0.9 target.}
-  \Description{Bar chart of time and dot chart of recall per planner and dataset.}
-  \label{fig:planners}
-\end{figure*}
-
 \begin{table}[t]
-  \caption{Mean ms per query (mean recall@10) on the test queries of all workloads; target 0.9.
-  Gain = global-only time / our time.}
+  \caption{Mean ms per query, estimator included (mean recall@10 in brackets), on all test queries of
+  each dataset; target 0.9. Gain = global-only time / our time.}
   \label{tab:main}
   \resizebox{\columnwidth}{!}{%
   \begin{tabular}{lrrrrrr}
@@ -273,20 +287,77 @@ wins 9 of the 15, and IVF wins the rest.
   \end{tabular}}
 \end{table}
 
-Figure~\ref{fig:planners} and Table~\ref{tab:main} give the headline result. Each planner is trained and
-tested on the same dataset (different queries). Our planner is 1.14--2.22$\times$ faster than the
-global-only planner and 3.7--10.3$\times$ faster than always using pre-filter, and its mean recall stays
-between 0.958 and 0.972. It is within 3\% of the best-per-workload reference, so knowing the ratio class
-is almost as good as knowing the workload. The per-query oracle is still 1.1--1.5$\times$ faster, because
-queries of the same workload differ. The estimator costs on average 0.025--0.030\,ms per query
-(0.109\,ms on YouTube-8M). Mean recall hides some misses: 90.9--93.1\% of single test queries reach 0.9
-with our planner, against 91.4--98.2\% with the global-only planner. The global-only planner keeps a higher
-recall because, not knowing where the matches are, its table cells must pick settings that also work for
-far filters, which costs time.
+\begin{table}[t]
+  \caption{Where the gain comes from: mean ms per query (mean recall@10) of the global-only planner (G) and
+  ours (O), split by where the matches are. Each generated column has 1000 test queries per dataset
+  (200 at each of the 5 selectivities).}
+  \label{tab:modes}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llrrrr}
+    \toprule
+    Dataset & & Near & Random & Far & Real labels \\
+    \midrule
+    SIFT  & G & 1.12 (.992) & 2.42 (.999) & 1.81 (.933) & -- \\
+          & O & 0.23 (.956) & 0.27 (.967) & 2.98 (.994) & -- \\
+    Deep  & G & 2.59 (1.00) & 4.92 (1.00) & 3.36 (.950) & -- \\
+          & O & 0.19 (.962) & 0.18 (.949) & 4.53 (.993) & -- \\
+    GloVe & G & 3.26 (1.00) & 7.53 (1.00) & 5.62 (.975) & 2.11 (1.00) \\
+          & O & 0.18 (.966) & 0.18 (.953) & 9.46 (.993) & 0.14 (.945) \\
+    YFCC  & G & 1.85 (.998) & 4.66 (1.00) & 4.15 (.914) & 1.68 (1.00) \\
+          & O & 0.25 (.953) & 0.23 (.938) & 7.37 (.998) & 0.26 (.949) \\
+    YT-8M & G & 7.66 (.971) & 13.09 (.988) & 13.01 (.924) & 7.67 (.988) \\
+          & O & 2.01 (.934) & 2.45 (.952) & 26.06 (.990) & 4.26 (.951) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[t]
+  \caption{SIFT test query 1 at 10\% selectivity: the setting each planner picks and its recorded result
+  (ms, recall@10 of this one query). The global-only planner uses one setting for all three filters.}
+  \label{tab:q1}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Filter & Global-only & Ours \\
+    \midrule
+    Near   & our IVF 30,000: 1.69, 1.0 & in-filter 32: 0.25, 0.9 \\
+    Random & our IVF 30,000: 5.17, 1.0 & our IVF 3,000: 0.49, 0.9 \\
+    Far    & our IVF 30,000: 4.55, 1.0 & our IVF 100,000: 8.28, 1.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{How we computed the gain.} Each planner is filled with the training queries of a dataset and
+replayed on its test queries: the 15 generated workloads, plus the real-label workloads for GloVe, YFCC and
+YouTube-8M (3,000--4,000 test queries per dataset). For each planner we average the time per query,
+including its estimator, and the recall. The gain is the global-only time divided by ours, for example
+$1.783/1.158=1.54$ on SIFT (Table~\ref{tab:main}). Both planners meet the 0.9 mean-recall target on every
+dataset. Ours is 1.14--2.22$\times$ faster than global-only and 3.7--10.3$\times$ faster than pre-filter.
+It is within 3\% of the best-per-workload reference, so knowing the near/random/far class is almost as good
+as knowing the workload. The oracle is still 1.1--1.5$\times$ faster than ours, because queries in the same
+workload differ. Our estimator costs on average 0.025--0.030\,ms per query (0.109\,ms on YouTube-8M); this
+average includes the queries where the local step is skipped.
+
+\textbf{Where the gain comes from.} Table~\ref{tab:modes} splits the same test queries by filter type. Ours
+is much faster on near filters (e.g.\ Deep 0.19 vs 2.59\,ms) and random filters (Deep 0.18 vs 4.92\,ms). On
+far filters ours is \emph{slower} on every dataset (e.g.\ SIFT 2.98 vs 1.81\,ms), but its recall is higher
+(0.990--0.998 vs 0.914--0.975). Table~\ref{tab:q1} shows why with one query. The global-only planner cannot
+tell the three SIFT 10\% filters apart, so its cell holds one setting for all of them: our IVF with budget
+30,000, the cheapest setting whose mean recall over the cell's mixed training queries is at least 0.9. That setting is
+far more than near and random filters need (1.69 and 5.17\,ms, where in-filter and a smaller budget need 0.25
+and 0.49\,ms), and on average too little for far filters: over all 200 SIFT far 10\% test queries it reaches
+mean recall 0.834, and only 51\% of them reach 0.9. Ours uses a larger budget there, which costs more time
+(8.28\,ms for query 1) but gives recall 1.000 on that workload. The same happens at 10\% on YFCC (global-only
+far recall 0.731) and YouTube-8M (0.897). So our planner saves time where the matches are near or random, and
+spends more time where they are far, to reach the target.
+
+\textbf{Single queries.} The target is a mean, so some single queries miss it: 90.9--93.1\% of our test
+queries reach 0.9, against 91.4--98.2\% for global-only. Some of our cells also miss the target on test
+queries, for example YouTube-8M near 10\% (0.892) and YFCC random 10\% (0.878).
 
 \subsection{Real-label filters}
 \begin{table}[t]
-  \caption{Real-label filters; planners learned on generated filters only (test queries). Mean ms per
+  \caption{Real-label filters; planners filled with generated filters only (test queries). Mean ms per
   query (mean recall@10).}
   \label{tab:real}
   \resizebox{\columnwidth}{!}{%
@@ -302,117 +373,201 @@ far filters, which costs time.
   \end{tabular}}
 \end{table}
 
-Real labels test whether a table learned on generated filters works on filters it never saw
-(Table~\ref{tab:real}). On GloVe and YouTube-8M most real filters are \emph{near}: frequent words lie close
-together, and a video's own classes describe videos like it. On YFCC most tag filters match fewer than
-0.3\% of the vectors, and most of the others are random. Our planner sees the near and random cases and
-picks cheaper settings for them, so it is 16.6$\times$ (GloVe), 8.3$\times$ (YFCC) and 1.8$\times$ (YouTube-8M) faster than the global-only
-planner. The cost is recall: 0.914--0.949 on average, and only 0.817 on the GloVe 1\% range, where 56\% of
-single queries reach 0.9. We discuss this in Section~\ref{sec:analysis}.
+Here the tables are filled only with generated filters, and tested on real filters they never saw
+(Table~\ref{tab:real}). Our estimator puts most real filters in the cheap cases. For the GloVe 1\%, 10\% and
+50\% ranges it labels 368, 387 and 354 of the 400 queries as near (the two smallest ranges skip the local
+step). For YouTube-8M one-class filters, 215 of 400 are near and 140 are below the 0.3\% level. For YFCC, 254
+of 400 tag filters are below that level and 107 are random. Global-only cannot see this and uses its
+mixed-cell settings, so ours is 16.6$\times$ (GloVe), 8.3$\times$ (YFCC) and 1.8$\times$ (YouTube-8M) faster.
+The cost is recall: 0.914--0.949 on average, and only 0.817 on the GloVe 1\% range, where 56\% of single
+queries reach 0.9. Section~\ref{sec:analysis} explains this case.
 
 \subsection{Transfer to an unseen dataset}
-We trained the planners on the four other datasets and tested on the fifth. Our planner stays faster than
-the global-only planner on all five held-out datasets (e.g.\ SIFT 1.44 vs 2.45\,ms, GloVe 1.60 vs
-2.15\,ms), with mean recall 0.978--0.984 on the first four. On YouTube-8M its recall drops to 0.897,
-because settings that work at 100--192 dimensions are too weak at 1024. A small calibration step fixes
-this: 20 training queries of the new dataset rule out the settings that do much worse there. With it,
-our planner reaches recall 0.978 at 12.24\,ms, against 0.982 at 16.16\,ms for the global-only planner.
+We filled the tables with the four other datasets and tested on the fifth. Our planner is faster than
+global-only on all five held-out datasets (e.g.\ SIFT 1.44 vs 2.45\,ms, GloVe 1.60 vs 2.15\,ms), with mean
+recall 0.978--0.984 on the first four. On YouTube-8M its recall drops to 0.897: settings that are good
+enough at 96--192 dimensions are too weak at 1024. A calibration step fixes this. We run 20 training queries
+of the new dataset (from its random 50\% workload) with all settings, and remove each setting whose recall
+there is more than 0.05 below its mean recall on the other datasets (unless it still reaches 0.99). On
+YouTube-8M 9 of the 33 settings remain. With them, ours reaches recall 0.978 at 12.24\,ms, against 0.982 at
+16.16\,ms for global-only with the same step.
 
 \subsection{Estimator accuracy and cost}
-On the queries where the local estimate is used, it gives the same near/random/far class as the exact
-local selectivity for 99.97--100\% of generated-filter queries, and for 99.3\% (GloVe), 100\% (YFCC) and
-98.8\% (YouTube-8M) of real-filter queries. The generated near and far filters are made of whole regions,
-which suits the cluster summaries, so the real-label rows are the honest test. The median cost is
-0.04\,ms (99th percentile 0.07\,ms) at 96--192 dimensions and 0.16\,ms (0.35\,ms) on YouTube-8M, where
-each of the 1000 query--centroid distances has 1024 dimensions.
+For every query we also counted the exact local share from the real vectors. On the queries where the local
+step is used, the estimate gives the same near/random/far class as the exact value for 99.97--100\% of
+generated-filter queries, and for 99.3\% (GloVe), 100\% (YFCC) and 98.8\% (YouTube-8M) of real-filter
+queries. The generated near and far filters are made of whole regions, which suits cluster summaries, so the
+real-label rows are the harder test. The median cost of the local step is 0.04\,ms (99th percentile
+0.07\,ms) at 96--192 dimensions and 0.16\,ms (0.35\,ms) on YouTube-8M, where the query is compared with
+1000 centroids of 1024 dimensions.
 
 \subsection{Sensitivity to nlist}
 On SIFT and GloVe we rebuilt the index with nlist $=256$, 1000 and 4096, and estimated over 5, 10 or 20
-clusters. The number of clusters used for the estimate changed nothing. The best nlist depends on the
-dataset: on SIFT our planner takes 1.04, 1.12 and 1.29\,ms per query, on GloVe 2.57, 2.48 and 1.76\,ms.
-Our planner is faster than the global-only planner at every nlist (e.g.\ SIFT 256: 1.04 vs 2.15\,ms;
-GloVe 4096: 1.76 vs 2.50\,ms). More clusters cost more to build (1.3 to 21\,s) and store (1.2 to
-21\,MB). We kept nlist $=1000$ for all datasets.
+clusters. The number of clusters used for the estimate changed our planner's time by at most 0.01\,ms. The
+best nlist depends on the dataset: our planner takes 1.04, 1.12 and 1.29\,ms per query on SIFT, and 2.57,
+2.48 and 1.76\,ms on GloVe. Ours is faster than global-only at every nlist (e.g.\ SIFT 256: 1.04 vs
+2.15\,ms; GloVe 4096: 1.76 vs 2.50\,ms). We kept nlist $=1000$ for all datasets (Table~\ref{tab:nlist} in
+the appendix).
 
 % ---------------------------------------------------------------------------------------------------
 \section{Analysis and Lessons Learned}\label{sec:analysis}
-\textbf{Why it works.} Each method has one situation where it is cheap, and the ratio class identifies it.
-Near matches let the HNSW walk stop early among matches; far matches need a search that knows where the
-matches are, which only our summaries provide; random matches at 1\% are best served by scanning a few
-clusters; very selective filters are usually best served exactly. A global-only planner must use one setting for
-all three locations, so it pays for the worst one.
+\textbf{Why it works.} Each method is cheap in one situation, and the ratio class finds that situation. Near
+matches let the HNSW walk stop early among matches. Far matches need a search that knows where the matches
+are, which only our summaries give. Random matches at 1\% are best served by scanning a few clusters, and
+filters at 0.01\% (and most at 0.1\%) are cheapest with pre-filter. A global-only planner must use one setting for all three
+locations, so it over-searches near and random filters and under-searches far ones (Table~\ref{tab:q1}).
 
-\textbf{When it works poorly.} The gain is smallest on YouTube-8M (1.14$\times$). At 1024 dimensions each
-distance costs much more, the graph needed $M=64$, and the estimator itself costs 0.16\,ms. The gain also
-depends on the workload mix: we weight near, random and far filters equally, and a mostly random workload
-would gain less. The weakest case is the GloVe 1\% frequency range (recall 0.817). The class estimate is
-right there (99.3\% for GloVe real filters); what fails is the table cell. For ``near'' it stores the
-cheapest setting learned on generated near filters, which are whole regions around the query: HNSW
-in-filter with efSearch 16, picked for 184 of the 200 test queries. We believe real frequent words are
-near on average but less tightly packed around each query, so this small search misses some neighbours.
+\textbf{Trade-offs.} Our planner trades some recall for speed on near and random filters, and spends more
+time on far filters. Its overall gain therefore depends on the mix of filters. We weight near, random and far
+equally; a workload with mostly far filters would gain less, or even lose time (Table~\ref{tab:modes}).
 
-\textbf{Unexpected behaviour.} (1)~At 0.1\% selectivity pre-filter ran 5,809 queries per second on near
-filters and 17,642 on random ones, for the same 1,000 distances per query on SIFT. Our random filter
-matches the same ids for every query, so those vectors stay in the CPU cache. This only affects tiny
-selectivities, where every planner picks pre-filter anyway. (2)~Some early runs were 1.6--1.9$\times$
-slower for identical work because of the machine's power settings; we re-ran those datasets and now
-check the machine speed before each run. (3)~Our first train/test split was by position, which let the
-same query vector appear in both sets on the real-label workloads; we now split by query id (the effect
-on results was below 1\%).
+\textbf{When it works poorly.} The gain is smallest on YouTube-8M (1.14$\times$). There, each distance uses
+1024 numbers instead of 96--192, and cheap HNSW settings are not enough (its near cells use efSearch 256 or
+post-filter with $k'=200$, where SIFT uses efSearch 32), and the estimator costs 0.16\,ms instead of 0.04\,ms. The weakest case is the
+GloVe 1\% frequency range (recall 0.817). The class is right there: 184 of the 200 test queries are near, and
+the planner picks HNSW in-filter with efSearch 16 for them. This setting was learned on generated near
+filters, where it reached mean recall 0.948 on the 1\% training queries. On the real 1\% test queries the same
+setting reaches only 0.788, while efSearch 64 would reach 0.944. So the real filters are near, but less
+``tight'' than our generated ones, and the small search misses some neighbours. When the table is also
+filled with GloVe's real training queries (Table~\ref{tab:main} setting), this workload reaches 0.905.
 
-\textbf{Strengths and limitations.} The design is simple, explainable and cheap: 1.6--5\% extra index
-memory and an estimate of about 0.04\,ms. Its limits: the independence and even-spread assumptions
-of the estimator; a table that must be learned on the machine and data it runs on (or calibrated); one
-thread and one million vectors per dataset; matching ids given for free; and a mean-recall target that
-lets about 7--9\% of single queries fall below 0.9. Filling the table with a stricter rule (90\% of
-training queries reach 0.9) raises that share to 0.961--0.976 at a small cost (e.g.\ SIFT 1.16 to
-1.20\,ms), but we chose that rule after seeing the results, so we report it only as analysis.
+\textbf{Unexpected behaviour.} (1)~\emph{CPU cache.} In the per-workload results on SIFT we saw that pre-filter
+ran 5,809 queries per second on near 0.1\% filters but 17,642 on random 0.1\% filters, although both compute
+exactly 1,000 distances per query. We checked which vectors each workload reads. The random filter $u\le t$
+matches the \emph{same} 1,000 vectors for every query. The far filters reuse a few regions: 7,000 different
+vectors over the first 50 queries. The near filters change with every query: 48,428 different vectors over
+the first 50 queries. So for random filters the vectors stay in the CPU cache. To confirm it, we later timed
+only the step that copies the 1,000 matching vectors before the distances are computed: 0.055\,ms per query
+for random and 0.158\,ms for near filters. This difference (0.10\,ms) explains most of the gap between the
+two recorded times (0.057 and 0.172\,ms). It only matters at tiny selectivities, where every planner picks
+pre-filter anyway, so no conclusion changes. (2)~\emph{Machine speed.} When we re-timed some settings, the
+first runs of Deep, GloVe and YFCC were 1.6--1.9$\times$ slower than the new runs for the same searches (same
+distance counts), probably because of the laptop's power settings. We re-ran SIFT, Deep, GloVe and YFCC; a
+second re-timing check then agreed within 0.99--1.05$\times$ on all five datasets. (3)~\emph{Train/test
+split.} Our first split used each query's position in its workload. Real-label workloads skip some queries,
+so on YFCC and YouTube-8M about 40\% of test rows reused a training query vector. We now split by query id;
+this changed the results by less than 1\%.
+
+\textbf{Strengths and limitations.} The design is simple and cheap: 1.6--5.0\% extra index memory and an
+estimate of about 0.04\,ms, and every decision can be read in the table. Its limits: the estimator's assumptions
+(independent AND clauses, even spread inside a bin) do not always hold, and on real YouTube-8M filters
+10\% of the local estimates are more than 15\% off; a table that must be filled on the machine and data it runs on, or
+calibrated; one thread and one million vectors per dataset; matching ids given for free; and a mean-recall
+target that lets 7--9\% of single queries fall below 0.9. Filling the table with a stricter rule (90\% of
+training queries reach 0.9) raises that share to 96.1--97.6\% at a small cost (e.g.\ SIFT 1.16 to
+1.20\,ms; Table~\ref{tab:share} in the appendix). We chose that rule after seeing the results, so we report
+it only as analysis.
 
 \textbf{Lessons.}
-\emph{(1) Where the matches are matters as much as how many.} At the same 10\% selectivity, HNSW recall
-went from 1.0 to 0.0 (pilot), and on all five datasets three of the five methods never reach 0.9 on far
-filters (Figure~\ref{fig:corr}).
-\emph{(2) The planner needs the class, not the exact number.} A coarse estimate from 10 clusters gets the
-class right for 98.8--100\% of queries, and this brings our planner within 3\% of knowing the workload.
-\emph{(3) A learned table is only as good as its training situations.} The estimate was right on real
-GloVe filters, yet recall fell to 0.817, and a table moved to 1024-d data lost recall until 20 queries
-recalibrated it.
-\emph{(4) Fair timing needs care.} Cache reuse (3$\times$), machine drift (up to 1.9$\times$) and a
-leaky split each changed numbers more than some of the effects we measure.
+\emph{(1) Where the matches are matters as much as how many.} At the same 10\% selectivity HNSW recall went
+from 1.0 to 0.0 in our first test, and on all five datasets three of the five methods never reach 0.9 on far
+1\% and 10\% filters (Figure~\ref{fig:corr}).
+\emph{(2) The planner needs the class, not the exact number.} A coarse estimate over 10 clusters gets the
+class right for 98.8--100\% of queries, and our planner is within 3\% of the best-per-workload reference.
+\emph{(3) A table is only as good as the queries that filled it.} The class was right on the real GloVe
+1\% filters, yet recall fell to 0.817; and a table moved to 1024-dimensional data lost recall until 20
+queries calibrated it.
+\emph{(4) Fair timing needs care.} The CPU cache (3$\times$ for the same work) and machine speed (up to
+1.9$\times$) each changed our numbers more than some of the effects we measure. In both cases the distance counts
+stayed the same while the times changed, so comparing counts with times was our main check.
 
 % ---------------------------------------------------------------------------------------------------
-\section{Conclusion}
-Choosing a filtered search strategy from the number of matches alone ignores where they are. Small
-per-cluster summaries in an IVF index estimate this cheaply, and a measured lookup table turns the
-estimate into a choice that is 1.14--2.22$\times$ faster than a selectivity-only choice at the same recall
-target, on five datasets.
-
-% ---------------------------------------------------------------------------------------------------
-\section{Contributions}
-% CONFIRM WITH MUSTAFA before submitting: this split is a draft from the git history.
+\section{Contribution Table}
+Both members contributed equally to the project. Table~\ref{tab:contrib} lists the main tasks.
 \begin{table}[h]
   \caption{Contribution of each team member.}
   \label{tab:contrib}
-  \small
-  \begin{tabular}{p{0.32\columnwidth}p{0.29\columnwidth}p{0.27\columnwidth}}
+  \footnotesize
+  \begin{tabular}{@{}L{0.18\columnwidth}L{0.37\columnwidth}L{0.35\columnwidth}@{}}
     \toprule
     Task & Nofil Siddiqui & Mustafa Ghouri \\
     \midrule
-    Design            & index, estimator, planner & first index and planner design \\
-    Implementation    & datasets, index, estimator, planner, benchmark & first version of index, planner, benchmark \\
-    Experiments       & all five datasets, real labels, transfer, nlist & \\
-    Analysis          & \checkmark & \\
-    Figures           & \checkmark & \\
-    Writing           & \checkmark & proposal \\
+    Design         & problem and first test (near/far filters); estimator and planner refinements
+                   & first design of the filter-aware IVF index and the planner \\
+    Implemen\-tation & dataset pipeline (5 families), filters, ground truth; later rework of index,
+                     estimator, planner and benchmark
+                   & first version of the index, planner, estimator test and benchmark;
+                     first unit tests \\
+    Experiments    & full runs on all 5 datasets, real labels, transfer, nlist
+                   & first benchmarks on 3 datasets \\
+    Testing and review & reviewed and extended the tests; code review & built the first test cases \\
+    Analysis, figures & figures and tables; analysis & analysis \\
+    Writing        & proposal, final report, talk & proposal, final report, talk \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\section{Code}
-All code, scripts, results and install steps are at\\
-\url{https://github.com/nofilsiddiqui-2000/Project_Vector_Database}.
+\section{Availability and Reproducibility}
+The code, scripts, recorded results, README, dependency list and one-command install scripts (Windows and
+macOS/Linux) are in our GitHub repository:
+\begin{center}\small\url{https://github.com/nofilsiddiqui-2000/Project_Vector_Database}\end{center}
+The README
+explains how to rebuild every figure and table of this report from the saved results, and how to re-run all
+experiments from scratch.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
+
+\clearpage
+% ---------------------------------------------------------------------------------------------------
+\appendix
+\section{Supplementary Tables}
+
+\begin{table}[!h]
+  \caption{Build cost (16 threads) and size. ``Extra'' = summaries plus cache, as a share of the plain IVF
+  index.}
+  \label{tab:build}
+  \small
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Dataset & HNSW (s) & IVF + summ. (s) & Summ. (MB) & Cache (MB) & Extra \\
+    \midrule
+    SIFT       & 102.8  & 5.3  & 4.5  & 4.0  & 1.6\% \\
+    Deep       & 101.0  & 5.7  & 4.5  & 4.0  & 2.2\% \\
+    GloVe      & 217.4  & 6.0  & 5.0  & 4.0  & 1.9\% \\
+    YFCC       & 139.6  & 7.2  & 35.1 & 4.0  & 5.0\% \\
+    YouTube-8M & 1368.2 & 20.4 & 20.0 & 50.3 & 1.7\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[!h]
+  \caption{Filling the table with the mean-recall rule (used everywhere above) or the share rule (a setting
+  qualifies only if at least 90\% of the cell's training queries reach 0.9). Test queries: mean ms,
+  mean recall, share of queries reaching 0.9.}
+  \label{tab:share}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lrrr}
+    \toprule
+    Dataset & Mean rule & Share rule (0.9) & Global-only, share rule \\
+    \midrule
+    SIFT       & 1.16, .972, .931  & 1.20, .988, .976  & 3.96, .998, .996 \\
+    Deep       & 1.63, .968, .926  & 1.70, .989, .976  & 5.13, .998, .996 \\
+    GloVe      & 2.49, .964, .920  & 2.54, .980, .961  & 4.63, .994, .982 \\
+    YFCC       & 2.47, .962, .921  & 2.53, .982, .964  & 8.02, .999, .999 \\
+    YouTube-8M & 9.47, .958, .909  & 13.63, .982, .969 & 25.66, .993, .989 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[!h]
+  \caption{Sensitivity to nlist (estimate over 10 clusters). Mean ms per query on test queries. This is a
+  separate run from the main tables, so the nlist $=1000$ rows differ slightly from Table~\ref{tab:main}.}
+  \label{tab:nlist}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Dataset, nlist & Build (s) & Summ. (MB) & Est. (ms) & Global-only & Ours \\
+    \midrule
+    SIFT, 256    & 1.3  & 1.2  & 0.032 & 2.15 & 1.04 \\
+    SIFT, 1000   & 6.0  & 4.5  & 0.040 & 1.74 & 1.12 \\
+    SIFT, 4096   & 20.9 & 18.5 & 0.166 & 1.74 & 1.29 \\
+    GloVe, 256   & 1.6  & 1.3  & 0.032 & 4.70 & 2.57 \\
+    GloVe, 1000  & 6.1  & 5.1  & 0.036 & 4.60 & 2.48 \\
+    GloVe, 4096  & 20.5 & 20.7 & 0.067 & 2.50 & 1.76 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
 
 \end{document}
