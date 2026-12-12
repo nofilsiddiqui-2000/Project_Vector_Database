@@ -1,0 +1,51 @@
+% Architecture figure (TikZ). Shaded boxes = our contribution. Included from main.tex.
+\begin{tikzpicture}[x=1.28cm,
+  font=\footnotesize,
+  >={Stealth[length=4pt]},
+  box/.style={draw, line width=0.4pt, align=center, inner sep=3pt, minimum height=9mm},
+  ours/.style={box, fill=black!12},
+  lbl/.style={font=\footnotesize\itshape, anchor=west},
+  note/.style={font=\scriptsize, align=center},
+  flow/.style={->, line width=0.5pt},
+  feed/.style={->, line width=0.4pt, dashed},
+]
+% ---------------- offline -------------------------------------------------------------
+\node[lbl] at (-0.2, 3.95) {Offline, once per dataset};
+
+\node[box, text width=21mm] (data) at (1.05, 2.6) {Dataset\\vectors + attributes};
+\node[box, text width=21mm] (km)   at (4.0, 3.2)  {$k$-means\\nlist $=1000$};
+\node[box, text width=27mm] (hnsw) at (4.0, 1.85) {HNSW graph\\$M=32$ (64 on YT-8M)};
+\node[box, text width=30mm] (ivf)  at (7.2, 3.2)  {IVF lists\\(FAISS IndexIVFFlat)};
+\node[ours, text width=30mm] (sum) at (7.2, 1.85) {Per-cluster summaries\\label counts,\\64-bin histograms};
+\node[box, text width=27mm] (bench) at (10.75, 3.2) {Benchmark: 33 settings\\on training queries\\(recall@10, time)};
+\node[ours, text width=27mm] (tab) at (10.75, 1.7) {Lookup table, 11 cells:\\cheapest setting with\\mean recall $\ge 0.9$};
+
+\draw[flow] (data.east) -- ++(0.35,0) |- (km.west);
+\draw[flow] (data.east) -- ++(0.35,0) |- (hnsw.west);
+\draw[flow] (km) -- (ivf);
+\draw[flow] (km.east) -- ++(0.35,0) |- (sum.west);
+\draw[flow] (bench) -- (tab);
+
+% ---------------- separator ----------------------------------------------------------
+\draw[line width=0.3pt, black!50] (-0.2, 0.75) -- (12.45, 0.75);
+
+% ---------------- per query ----------------------------------------------------------
+\node[lbl] at (-0.2, 0.45) {Per query (one CPU thread)};
+
+\node[box, text width=14mm] (q) at (0.7, -0.75) {Query $q$\\filter $f$};
+\node[ours, text width=24mm] (g) at (3.15, -0.75) {(1) Global estimate $g$\\whole-database counts};
+\node[ours, text width=27mm] (l) at (6.35, -0.75) {(2) Local estimate $\ell$\\10 nearest clusters;\\$r=\ell/g$: far, random, near};
+\node[ours, text width=19mm] (lk) at (9.3, -0.75) {(3) Table lookup\\level of $g$,\\class of $r$};
+\node[box, text width=23mm, align=left] (run) at (11.75, -1.25) {(4) Run one method:\\pre-filter\\HNSW post-filter\\HNSW in-filter\\plain IVF\\filter-aware IVF};
+
+\draw[flow] (q) -- (g);
+\draw[flow] (g) -- node[note, above] {$g\ge0.3\%$} (l);
+\draw[flow] (l) -- (lk);
+\draw[flow] (lk.east) -- (lk.east -| run.west);
+\draw[flow] (g.south) -- ++(0,-0.75) -| node[note, pos=0.25, below] {$g<0.3\%$: skip (2), look up by level only} (lk.south);
+\draw[flow] (run.south) -- ++(0,-0.35) node[note, below] {top-10 ids};
+
+% ---------------- what the per-query steps read --------------------------------------
+\draw[feed] (sum.south) -- (sum.south |- l.north);
+\draw[feed] (tab.south) -- (lk.north);
+\end{tikzpicture}

@@ -1,0 +1,66 @@
+% Implementation figure (TikZ): Python modules, main classes/functions and libraries.
+% Shaded boxes = our contribution; arrows = "calls or reads". Included from main.tex.
+\begin{tikzpicture}[
+  font=\scriptsize,
+  >={Stealth[length=3.5pt]},
+  node distance=4mm and 4mm,
+  mod/.style={draw, line width=0.4pt, align=left, inner sep=2.5pt, text width=35mm},
+  ours/.style={mod, fill=black!12},
+  use/.style={->, line width=0.45pt},
+  lab/.style={font=\tiny, inner sep=1pt},
+]
+\newcommand{\hd}[1]{\textbf{#1}\\[1pt]}
+% left column: analysis side and our index; right column: experiment side
+\node[mod, anchor=north west] (plots) at (0,0) {\hd{plots/}%
+  make\_all.py: every figure and\\table of this report};
+\node[mod, anchor=north west] (scripts) at (42mm,0) {\hd{scripts/}%
+  run\_pipeline.py: whole pipeline\\download / prepare\_datasets.py};
+
+\node[ours, below=of plots] (planner) {\hd{planner/}%
+  planner.py: class \texttt{Planner}\\
+  \quad fit, lookup, plan\\
+  evaluate.py: replay on test queries\\
+  transfer.py: leave-one-dataset-out};
+\node[mod, below=of scripts] (bench) {\hd{bench/}%
+  runner.py: run\_workload\\
+  \quad (33 settings, 3 repeats,\\
+  \quad 1 thread), run\_method\\
+  measure.py: timed, memory};
+
+\node[ours, below=of planner] (index) {\hd{index/ivf\_summary.py}%
+  class \texttt{FilterAwareIVF}\\
+  \quad build (k-means, IVF lists,\\
+  \quad\quad summaries)\\
+  \quad estimate\_global\_fast\\
+  \quad local\_selectivity\_fast\\
+  \quad search\_filtered (budget)\\
+  \quad search\_plain (nprobe)};
+\node[mod, below=of bench] (baselines) {\hd{baselines/}%
+  prefilter.py: class \texttt{PreFilter}\\
+  strategies.py: build\_hnsw,\\
+  \quad hnsw\_postfilter\_search,\\
+  \quad hnsw\_infilter\_search};
+\node[mod, below=3mm of baselines] (data) {\hd{data/}%
+  dataset.py: class \texttt{Dataset}\\
+  sources.py: 5 dataset readers\\
+  workloads.py: filters, exact top-100\\
+  filters.py: \texttt{FilterEvaluator}};
+
+% libraries, full width under both columns
+\path (index.west |- data.south) ++(0,-4mm) coordinate (libnw);
+\node[draw, line width=0.4pt, anchor=north west, inner sep=2.5pt, align=center,
+      text width=77mm] (lib) at (libnw)
+  {\textbf{FAISS 1.15.1 (C++):} Kmeans, IndexIVFFlat (search\_preassigned), IndexHNSWFlat,\\
+   IndexFlatL2, IDSelectorBitmap \quad\textbf{NumPy, pandas, matplotlib}};
+
+% calls / reads between our modules
+\draw[use] (plots) -- (planner);
+\draw[use] (scripts) -- (bench);
+\draw[use] (planner) -- node[lab, above] {reads} node[lab, below] {CSVs} (bench);
+\draw[use] (planner) -- node[lab, right] {plan()} (index);
+\draw[use] (bench.south west) -- (index.north east);
+\draw[use] (bench) -- (baselines);
+\draw[use] (bench.east) -- ++(2.5mm,0) |- (data.east);
+\draw[use] (index.south) -- (index.south |- lib.north);
+\draw[use] (data.south) -- (data.south |- lib.north);
+\end{tikzpicture}

@@ -7,6 +7,8 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 \newcommand{\ours}{local-aware planner}
@@ -105,12 +107,12 @@ YFCC~\cite{thomee2016yfcc}. We use its data and its official query filters.
 \section{System Design}
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.88\textwidth]{figures/architecture.pdf}
-  \caption{Architecture. Offline (top), once per dataset: $k$-means clustering, IVF lists, per-cluster
-  summaries and an HNSW graph are built, and all 33 settings are timed on training queries to fill the
-  planner's lookup table. Per query (bottom): a global estimate, a local estimate over the 10 nearest
-  clusters (skipped when fewer than about 0.3\% of the vectors match), a table lookup, then one search method.
-  Purple boxes are our contribution.}
+  \input{figures/architecture.tex}
+  \caption{Architecture. Offline (top), once per dataset: the IVF index with per-cluster summaries and an
+  HNSW graph are built, and all 33 settings are timed on training queries to fill the planner's lookup table.
+  Per query (bottom): a global estimate, a local estimate over the 10 nearest clusters (skipped when fewer
+  than about 0.3\% of the vectors match), a table lookup, then one search method. Shaded boxes are our
+  contribution; dashed arrows show what the per-query steps read.}
   \Description{Block diagram with an offline band and a per-query flow.}
   \label{fig:arch}
 \end{figure*}
@@ -163,9 +165,9 @@ checked by hand.
 \section{Implementation}
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\columnwidth]{figures/implementation.pdf}
-  \caption{Modules, main classes and functions. Purple: our contribution; grey: experiment code;
-  blue: external libraries.}
+  \input{figures/implementation.tex}
+  \caption{Implementation: Python modules with their main classes and functions, and the libraries they
+  use. Shaded boxes are our contribution; arrows mean ``calls or reads''.}
   \Description{Module diagram of the Python code base.}
   \label{fig:impl}
 \end{figure}
