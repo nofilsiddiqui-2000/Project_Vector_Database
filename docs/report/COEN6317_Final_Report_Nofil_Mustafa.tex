@@ -34,7 +34,7 @@ gave HNSW recall 1.0 when the matches were near the query and 0.0 when they were
 per-cluster summaries (label counts and histograms) to an IVF index. From them we estimate, in about 0.04\,ms, the share of matches
 among the vectors near the query (the \emph{local selectivity}). The same summaries let an IVF search skip
 clusters that hold no matches. A lookup table, filled from measured runs, then picks the cheapest of 33
-(method, parameter) settings that reached mean recall 0.9 on training queries in the same situation. On five datasets of about
+(method, parameter) settings that reached a mean recall of at least 0.9 on training queries in the same situation. On five datasets of about
 one million vectors, our planner is 1.14--2.22$\times$ faster than the same planner without the local
 estimate, with mean recall 0.958--0.972. All of this gain comes from filters whose matches are near the
 query or spread at random. On real-label filters it is 1.8--16.6$\times$ faster, but mean recall drops to
@@ -102,7 +102,8 @@ in the whole database. This is the decision we extend. Our \emph{\gonly} baselin
 idea (our planner without the local estimate). It is not Milvus itself.
 
 \textbf{Benchmarks.} The NeurIPS'23 Big-ANN competition~\cite{simhadri2024bigann} has a filtered track on
-YFCC~\cite{thomee2016yfcc}. We use its data and its official query filters.
+YFCC~\cite{thomee2016yfcc}. We use the first one million of its ten million YFCC vectors and the official
+filters of its public queries.
 
 % ---------------------------------------------------------------------------------------------------
 \section{System Design}
@@ -110,7 +111,7 @@ YFCC~\cite{thomee2016yfcc}. We use its data and its official query filters.
   \centering
   \input{figures/architecture.tex}
   \caption{Architecture. Offline (top), once per dataset: the IVF index with per-cluster summaries and an
-  HNSW graph are built, and all 33 settings are timed on training queries to fill the planner's lookup table.
+  HNSW graph are built, all 33 settings are timed on every query, and the training queries fill the planner's lookup table.
   Per query (bottom): a global estimate, a local estimate over the 10 nearest clusters (skipped when fewer
   than about 0.3\% of the vectors match), a table lookup, then one search method. Shaded boxes are our
   contribution; dashed arrows show what the per-query steps read.}
@@ -184,13 +185,15 @@ call FAISS's \texttt{search\_preassigned} with our own list of clusters, so the 
 \texttt{baselines/} wraps pre-filter and the two HNSW methods; a filter reaches FAISS as an
 \texttt{IDSelectorBitmap}. \texttt{data/} reads the five datasets, builds the filters and computes the exact
 filtered ground truth. \texttt{bench/runner.py} times every setting on every query, and
-\texttt{planner/evaluate.py} replays the planners on the recorded runs. \texttt{plots/} rebuilds every figure
-and table of this report from the saved results with one command. The repository has 128 automated tests;
+\texttt{planner/evaluate.py} replays the planners on the recorded runs. \texttt{plots/} rebuilds Figure~\ref{fig:corr}
+and the result tables from the saved runs with one command; the other numbers in this report come from the
+same saved runs. The repository has 128 automated tests;
 all pass.\par}
 
 \textbf{Build cost.} With 16 threads, the IVF index with summaries is built in 5.3--20.4\,s per dataset,
 against 101--1368\,s for HNSW. The summaries take 4.5--35.1\,MB (YFCC is the largest because of its many
 tags). With a small cache of derived matrices, they add 1.6--5.0\% to the size of a plain IVF index.
+The peak memory of a full benchmark run (all indexes and vectors loaded) was 1,423--9,363\,MB.
 Table~\ref{tab:build} in the appendix gives the numbers per dataset.
 
 % ---------------------------------------------------------------------------------------------------
@@ -210,7 +213,8 @@ or 0.01\% of the vectors match. This gives 15 workloads per dataset. For example
 filters start, for every query, at the 916th to 940th region by distance (out of 1000).
 
 \textbf{Real-label filters.} GloVe: the words among the 50, 10, 1, 0.1 or 0.01\% most frequent (a range on the
-frequency rank; 5 workloads). YFCC: the official 1--2 tag filters, where all tags must match (1 workload).
+frequency rank; 5 workloads). YFCC: the official 1--2 tag filters of the Big-ANN public queries, where all tags must match; we keep the
+first 400 queries whose filter still matches at least 10 vectors in our one-million subset (1 workload).
 YouTube-8M: one of the query video's own classes, or two of them with AND (2 workloads).
 
 Each workload has 400 queries with exact top-100 ground truth: 83 workloads and 33,200 queries in total. Every
@@ -223,7 +227,7 @@ are given to every method for free (a real system would get them from an attribu
 always includes its estimator. HNSW uses $M=32$ and efConstruction $=200$. On YouTube-8M we used $M=64$ and
 efConstruction $=500$, because with $M=32$ even unfiltered search reached only recall 0.875.
 Queries with an even id are training queries and fill the tables; queries with an odd id are test queries.
-All results below are on test queries (200 per workload).
+All results below are on test queries (about 200 per workload).
 We evaluate planners by \emph{replay}: for each test query we look up the recorded recall and time of the
 setting the planner picks, and add the planner's own estimator time. So all planners are judged on the same
 recorded searches.
@@ -246,8 +250,8 @@ oracle} (the fastest setting that reached 0.9 for each single query).
 \end{figure*}
 
 Figure~\ref{fig:corr} shows that, at the same selectivity, the fastest method depends on where the matches
-are. To read it, we took for each workload and method the fastest setting whose mean recall over the 400
-queries is at least 0.9, and counted its distance computations.
+are. For each workload and method, it shows the fastest setting whose mean recall over the 400 queries is
+at least 0.9. Below we also give the number of distance computations of these settings.
 
 \textbf{Near matches} favour HNSW in-filter: it is the fastest method on 14 of the 15 near workloads at
 1--50\%. On SIFT at 10\% it reaches 0.9 with 1,124 distances per query, while pre-filter computes 100,000.
@@ -346,10 +350,10 @@ is much faster on near filters (e.g.\ Deep 0.19 vs 2.59\,ms) and random filters 
 far filters ours is \emph{slower} on every dataset (e.g.\ SIFT 2.98 vs 1.81\,ms), but its recall is higher
 (0.990--0.998 vs 0.914--0.975). Table~\ref{tab:q1} shows why with one query. The global-only planner cannot
 tell the three SIFT 10\% filters apart, so its cell holds one setting for all of them: our IVF with budget
-30,000, the cheapest setting whose mean recall over the cell's mixed training queries is at least 0.9. That setting is
-far more than near and random filters need (1.69 and 5.17\,ms, where in-filter and a smaller budget need 0.25
-and 0.49\,ms), and on average too little for far filters: over all 200 SIFT far 10\% test queries it reaches
-mean recall 0.834, and only 51\% of them reach 0.9. Ours uses a larger budget there, which costs more time
+30,000. It is the cheapest setting whose mean recall over the cell's mixed training queries is at least 0.9.
+For near and random filters it does far more work than needed: 1.69 and 5.17\,ms, where in-filter and a
+smaller budget need only 0.25 and 0.49\,ms. For far filters it is, on average, too little: over all 200
+SIFT far 10\% test queries it reaches mean recall 0.834, and only 51\% of them reach 0.9. Ours uses a larger budget there, which costs more time
 (8.28\,ms for query 1) but gives recall 1.000 on that workload. The same happens at 10\% on YFCC (global-only
 far recall 0.731) and YouTube-8M (0.897). So our planner saves time where the matches are near or random, and
 spends more time where they are far, to reach the target.
@@ -504,9 +508,8 @@ Both members contributed equally to the project. Table~\ref{tab:contrib} lists t
 The code, scripts, recorded results, README, dependency list and one-command install scripts (Windows and
 macOS/Linux) are in our GitHub repository:
 \begin{center}\small\url{https://github.com/nofilsiddiqui-2000/Project_Vector_Database}\end{center}
-The README
-explains how to rebuild every figure and table of this report from the saved results, and how to re-run all
-experiments from scratch.
+All recorded runs are saved in the repository as one zip file. The README explains how to
+rebuild the result figures and tables from them, and how to re-run all experiments from scratch.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
@@ -518,19 +521,19 @@ experiments from scratch.
 
 \begin{table}[!h]
   \caption{Build cost (16 threads) and size. ``Extra'' = summaries plus cache, as a share of the plain IVF
-  index.}
+  index. Peak = peak memory of the whole benchmark run.}
   \label{tab:build}
   \small
   \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{lrrrrr}
+  \begin{tabular}{lrrrrrr}
     \toprule
-    Dataset & HNSW (s) & IVF + summ. (s) & Summ. (MB) & Cache (MB) & Extra \\
+    Dataset & HNSW (s) & IVF + summ. (s) & Summ. (MB) & Cache (MB) & Extra & Peak (MB) \\
     \midrule
-    SIFT       & 102.8  & 5.3  & 4.5  & 4.0  & 1.6\% \\
-    Deep       & 101.0  & 5.7  & 4.5  & 4.0  & 2.2\% \\
-    GloVe      & 217.4  & 6.0  & 5.0  & 4.0  & 1.9\% \\
-    YFCC       & 139.6  & 7.2  & 35.1 & 4.0  & 5.0\% \\
-    YouTube-8M & 1368.2 & 20.4 & 20.0 & 50.3 & 1.7\% \\
+    SIFT       & 102.8  & 5.3  & 4.5  & 4.0  & 1.6\% & 1747 \\
+    Deep       & 101.0  & 5.7  & 4.5  & 4.0  & 2.2\% & 1423 \\
+    GloVe      & 217.4  & 6.0  & 5.0  & 4.0  & 1.9\% & 1686 \\
+    YFCC       & 139.6  & 7.2  & 35.1 & 4.0  & 5.0\% & 2718 \\
+    YouTube-8M & 1368.2 & 20.4 & 20.0 & 50.3 & 1.7\% & 9363 \\
     \bottomrule
   \end{tabular}}
 \end{table}

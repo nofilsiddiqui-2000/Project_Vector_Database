@@ -245,7 +245,7 @@ experiments/   pilots (smoke_test, correlation_test), estimator test (E5), share
 plots/         one script per figure, tables.py, make_all.py; style.py holds the colours and labels
 scripts/       download, prepare, run_pipeline, results_snapshot, progress_report
 tests/         pytest tests (run: pytest)
-docs/          proposal (LaTeX + slides), report draft
+docs/          proposal (LaTeX + slides), final report (docs/report: LaTeX + PDF), final talk
 results_snapshot.zip   our saved results (section 4)
 install.ps1, install.sh   one-command setup (section 2)
 requirements.txt       minimum package versions; requirements-lock.txt: the exact ones we used
@@ -341,9 +341,7 @@ Test queries, recall target 0.9, mean milliseconds per query including the estim
 
 Done: data pipeline (5 datasets, generated + real-label workloads, exact ground truth), baselines,
 filter-aware IVF + estimator, planner, all experiments (E1–E8, E10), independent code review, every
-figure and table (`python -m plots.make_all`).
-
-Left: final report, final presentation, contribution table.
+figure and table (`python -m plots.make_all`), final presentation and final report.
 
 Proposal materials: [report source](docs/proposal/main.tex), [references](docs/proposal/refs.bib),
 [slides](docs/Proposal_Presentation.pptx). Final report: [PDF](docs/report/COEN6317_Final_Report_Nofil_Mustafa.pdf), [LaTeX source](docs/report/COEN6317_Final_Report_Nofil_Mustafa.tex).

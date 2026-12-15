@@ -17,8 +17,8 @@
 \node[box, text width=27mm] (hnsw) at (4.0, 1.85) {HNSW graph\\$M=32$ (64 on YT-8M)};
 \node[box, text width=30mm] (ivf)  at (7.2, 3.2)  {IVF lists\\(FAISS IndexIVFFlat)};
 \node[ours, text width=30mm] (sum) at (7.2, 1.85) {Per-cluster summaries\\label counts,\\64-bin histograms};
-\node[box, text width=27mm] (bench) at (10.75, 3.2) {Benchmark: 33 settings\\on training queries\\(recall@10, time)};
-\node[ours, text width=27mm] (tab) at (10.75, 1.7) {Lookup table, 11 cells:\\cheapest setting with\\mean recall $\ge 0.9$};
+\node[box, text width=27mm] (bench) at (10.75, 3.2) {Benchmark: 33 settings\\on all queries\\(recall@10, time)};
+\node[ours, text width=27mm] (tab) at (10.75, 1.7) {Lookup table, 11 cells,\\from training queries:\\cheapest setting with\\mean recall $\ge 0.9$};
 
 \draw[flow] (data.east) -- ++(0.35,0) |- (km.west);
 \draw[flow] (data.east) -- ++(0.35,0) |- (hnsw.west);
