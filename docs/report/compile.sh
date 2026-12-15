@@ -2,8 +2,8 @@
 # Compile the report inside the TeX Live Docker image (nothing installed on Windows).
 # From Git Bash in docs/report:
 #   MSYS_NO_PATHCONV=1 docker run --rm -v "$(cygpath -w "$PWD"):/w" -w /w texlive/texlive:latest-medium sh compile.sh
-# Writes COEN6317_Final_Report_Siddiqui_Ghouri.pdf here, and page-N.png previews when PREVIEW=1 is set.
-DOC=COEN6317_Final_Report_Siddiqui_Ghouri
+# Writes COEN6317_Final_Report_Nofil_Mustafa.pdf here, and page-N.png previews when PREVIEW=1 is set.
+DOC=COEN6317_Final_Report_Nofil_Mustafa
 tlmgr install acmart totpages environ trimspaces ncctools comment xstring libertine inconsolata newtx \
   fontaxes kastrup preprint draftwatermark cmap hyperxmp ifmtarg upquote >/dev/null 2>&1
 pdflatex -interaction=nonstopmode "$DOC" >/dev/null
