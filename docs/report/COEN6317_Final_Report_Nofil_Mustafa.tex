@@ -82,26 +82,22 @@ together with speed.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Related Approaches}
-\textbf{Indexes.} HNSW~\cite{malkov2020hnsw} builds a layered graph and answers a query with a greedy walk;
+\textbf{Indexes we use.} HNSW~\cite{malkov2020hnsw} builds a graph and answers a query with a greedy walk;
 efSearch trades speed for recall. IVF~\cite{jegou2011pq} groups the vectors into $k$-means clusters and
 scans only the nprobe clusters nearest to the query. FAISS~\cite{douze2024faiss} implements both and accepts
-a filter as an \texttt{IDSelector}. We use these standard indexes as baselines and as building blocks.
+a filter. We use these standard indexes as baselines and as building blocks.
 
-\textbf{Filter-aware indexes.} Filtered-DiskANN~\cite{gollapudi2023filtered} builds graphs in which vectors
-that share a label stay connected. ACORN~\cite{patel2024acorn} builds a denser HNSW graph so that a walk over
-only the matching vectors stays connected for any filter. NHQ~\cite{wang2023nhq} joins vector and attribute
-distance in one graph, and SeRF~\cite{zuo2024serf} targets range filters. CAPS~\cite{gupta2023caps} is the
-closest to our index: it splits the data by cluster and then by attribute, so a search can skip parts with
-no matches. These works build one better index. We keep standard indexes and instead choose \emph{which}
-method to run for each query. We did not compare with these indexes: ACORN is not part of the FAISS
-version we used (1.15.1).
+\textbf{Filter-aware indexes.} Other work builds a new index for filtered search, for example
+Filtered-DiskANN~\cite{gollapudi2023filtered}, ACORN~\cite{patel2024acorn} and CAPS~\cite{gupta2023caps}.
+We do not build a new index. We keep the standard ones and choose \emph{which} method to run for each query.
+We did not compare with these indexes; for example, ACORN is not part of the FAISS version we used (1.15.1).
 
 \textbf{Plan selection.} Milvus~\cite{wang2021milvus} and AnalyticDB-V~\cite{wei2020analyticdbv} choose
 between pre-filter and search-then-filter plans with a cost model based on the estimated number of matches
 in the whole database. This is the decision we extend. Our \emph{\gonly} baseline is our own copy of this
 idea (our planner without the local estimate). It is not Milvus itself.
 
-\textbf{Benchmarks.} The NeurIPS'23 Big-ANN competition~\cite{simhadri2024bigann} has a filtered track on
+\textbf{Data.} The NeurIPS'23 Big-ANN benchmark~\cite{simhadri2024bigann} has a filtered track on
 YFCC~\cite{thomee2016yfcc}. We use the first one million of its ten million YFCC vectors and the official
 filters of its public queries.
 
@@ -258,7 +254,7 @@ at least 0.9. Below we also give the number of distance computations of these se
 Around the query most vectors pass (91\% in the 10 nearest clusters for SIFT query 1), so a short walk
 already finds 10 matches.
 
-\textbf{Far matches} break every method that searches around the query. HNSW post-filter, HNSW in-filter and
+\textbf{Far matches} are hard for the methods that search around the query. HNSW post-filter, HNSW in-filter and
 plain IVF never reach 0.9 on far 1\% and 10\% filters, on any of the five datasets. On SIFT far 10\%, their
 best mean recall over all settings is 0.000 (post-filter), 0.000 (in-filter) and 0.002 (plain IVF): plain
 IVF opens at most 200 of 1000 clusters, and the matches start around the 916th region. Only pre-filter and our
@@ -466,7 +462,7 @@ training queries reach 0.9) raises that share to 96.1--97.6\% at a small cost (e
 it only as analysis.
 
 \textbf{Lessons.}
-\emph{(1) Where the matches are matters as much as how many.} At the same 10\% selectivity HNSW recall went
+\emph{(1) Where the matches are matters, not only how many.} At the same 10\% selectivity HNSW recall went
 from 1.0 to 0.0 in our first test, and on all five datasets three of the five methods never reach 0.9 on far
 1\% and 10\% filters (Figure~\ref{fig:corr}).
 \emph{(2) The planner needs the class, not the exact number.} A coarse estimate over 10 clusters gets the
