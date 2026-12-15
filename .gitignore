@@ -59,7 +59,7 @@ docs/*
 !docs/report/figures/
 !docs/report/figures/*.pdf
 
-# LaTeX build files (docs/report: only main.tex, refs.bib, figures/ and the final main.pdf are kept)
+# LaTeX build files (docs/report: only the .tex source, refs.bib, figures/ and the final PDF are kept)
 *.aux
 *.bbl
 *.blg

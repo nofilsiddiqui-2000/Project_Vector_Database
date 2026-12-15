@@ -1,7 +1,7 @@
 % COEN 6317 final project report (ACM sigconf, at most 6 pages + references; appendix after the references).
 % Every number in this file comes from results/tables/*.txt, results/reports/*.txt or the recorded runs in
 % results/bench/ (read with planner/evaluate.py). No number is typed from memory.
-% Compile: pdflatex main, bibtex main, pdflatex main, pdflatex main  (or upload the folder to Overleaf).
+% Compile: sh compile.sh (see there), or upload the folder to Overleaf and set this file as the main document.
 \documentclass[sigconf,nonacm]{acmart}
 \settopmatter{printfolios=true}
 \usepackage{booktabs}
@@ -19,10 +19,11 @@
 \title{Where Are the Matches? Correlation-Aware Plan Selection for Filtered Vector Search}
 \subtitle{COEN 6317 Final Project Report (Topic A.5: Filtered Vector Indexing)}
 
-\author{Nofil Siddiqui (40292948)}
-\affiliation{\institution{Concordia University}\city{Montreal}\country{Canada}}
-\author{Mustafa Ghouri (40355660)}
-\affiliation{\institution{Concordia University}\city{Montreal}\country{Canada}}
+\author{Nofil Siddiqui}
+\affiliation{\department{Student ID: 40292948}\institution{Concordia University}\city{Montreal}\country{Canada}}
+\author{Mustafa Ghouri}
+\affiliation{\department{Student ID: 40355660}\institution{Concordia University}\city{Montreal}\country{Canada}}
+\renewcommand{\shortauthors}{Nofil Siddiqui (40292948) and Mustafa Ghouri (40355660)}
 
 \begin{abstract}
 A filtered vector query asks for the nearest vectors that also pass a filter on their attributes. Vector
@@ -482,7 +483,7 @@ Both members contributed equally to the project. Table~\ref{tab:contrib} lists t
   \footnotesize
   \begin{tabular}{@{}L{0.18\columnwidth}L{0.37\columnwidth}L{0.35\columnwidth}@{}}
     \toprule
-    Task & Nofil Siddiqui & Mustafa Ghouri \\
+    Task & Nofil Siddiqui (40292948) & Mustafa Ghouri (40355660) \\
     \midrule
     Design         & problem and first test (near/far filters); estimator and planner refinements
                    & first design of the filter-aware IVF index and the planner \\

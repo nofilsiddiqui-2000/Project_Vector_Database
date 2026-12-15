@@ -346,4 +346,4 @@ figure and table (`python -m plots.make_all`).
 Left: final report, final presentation, contribution table.
 
 Proposal materials: [report source](docs/proposal/main.tex), [references](docs/proposal/refs.bib),
-[slides](docs/Proposal_Presentation.pptx). Report draft: [docs/report/](docs/report/).
+[slides](docs/Proposal_Presentation.pptx). Final report: [PDF](docs/report/COEN6317_Final_Report_Siddiqui_Ghouri.pdf), [LaTeX source](docs/report/COEN6317_Final_Report_Siddiqui_Ghouri.tex).
