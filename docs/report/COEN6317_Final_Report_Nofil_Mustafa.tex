@@ -1,4 +1,4 @@
-% COEN 6317 final project report (ACM sigconf, at most 6 pages + references; appendix after the references).
+% COEN 6317 final project report (ACM sigconf, at most 6 pages + references, no appendix).
 % Every number in this file comes from results/tables/*.txt, results/reports/*.txt or the recorded runs in
 % results/bench/ (read with planner/evaluate.py). No number is typed from memory.
 % Compile: sh compile.sh (see there), or upload the folder to Overleaf and set this file as the main document.
@@ -190,7 +190,6 @@ all pass.\par}
 against 101--1368\,s for HNSW. The summaries take 4.5--35.1\,MB (YFCC is the largest because of its many
 tags). With a small cache of derived matrices, they add 1.6--5.0\% to the size of a plain IVF index.
 The peak memory of a full benchmark run (all indexes and vectors loaded) was 1,423--9,363\,MB.
-Table~\ref{tab:build} in the appendix gives the numbers per dataset.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Experimental Evaluation}
@@ -385,16 +384,6 @@ mixed-cell settings, so ours is 16.6$\times$ (GloVe), 8.3$\times$ (YFCC) and 1.8
 The cost is recall: 0.914--0.949 on average, and only 0.817 on the GloVe 1\% range, where 56\% of single
 queries reach 0.9. Section~\ref{sec:analysis} explains this case.
 
-\subsection{Transfer to an unseen dataset}
-We filled the tables with the four other datasets and tested on the fifth. Our planner is faster than
-global-only on all five held-out datasets (e.g.\ SIFT 1.44 vs 2.45\,ms, GloVe 1.60 vs 2.15\,ms), with mean
-recall 0.978--0.984 on the first four. On YouTube-8M its recall drops to 0.897: settings that are good
-enough at 96--192 dimensions are too weak at 1024. A calibration step fixes this. We run 20 training queries
-of the new dataset (from its random 50\% workload) with all settings, and remove each setting whose recall
-there is more than 0.05 below its mean recall on the other datasets (unless it still reaches 0.99). On
-YouTube-8M 9 of the 33 settings remain. With them, ours reaches recall 0.978 at 12.24\,ms, against 0.982 at
-16.16\,ms for global-only with the same step.
-
 \subsection{Estimator accuracy and cost}
 For every query we also counted the exact local share from the real vectors. On the queries where the local
 step is used, the estimate gives the same near/random/far class as the exact value for 99.97--100\% of
@@ -403,14 +392,6 @@ queries. The generated near and far filters are made of whole regions, which sui
 real-label rows are the harder test. The median cost of the local step is 0.04\,ms (99th percentile
 0.07\,ms) at 96--192 dimensions and 0.16\,ms (0.35\,ms) on YouTube-8M, where the query is compared with
 1000 centroids of 1024 dimensions.
-
-\subsection{Sensitivity to nlist}
-On SIFT and GloVe we rebuilt the index with nlist $=256$, 1000 and 4096, and estimated over 5, 10 or 20
-clusters. The number of clusters used for the estimate changed our planner's time by at most 0.01\,ms. The
-best nlist depends on the dataset: our planner takes 1.04, 1.12 and 1.29\,ms per query on SIFT, and 2.57,
-2.48 and 1.76\,ms on GloVe. Ours is faster than global-only at every nlist (e.g.\ SIFT 256: 1.04 vs
-2.15\,ms; GloVe 4096: 1.76 vs 2.50\,ms). We kept nlist $=1000$ for all datasets (Table~\ref{tab:nlist} in
-the appendix).
 
 % ---------------------------------------------------------------------------------------------------
 \section{Analysis and Lessons Learned}\label{sec:analysis}
@@ -434,7 +415,7 @@ setting reaches only 0.788, while efSearch 64 would reach 0.944. So the real fil
 ``tight'' than our generated ones, and the small search misses some neighbours. When the table is also
 filled with GloVe's real training queries (Table~\ref{tab:main} setting), this workload reaches 0.905.
 
-\textbf{Unexpected behaviour.} (1)~\emph{CPU cache.} In the per-workload results on SIFT we saw that pre-filter
+\textbf{Unexpected behaviour: the CPU cache.} In the per-workload results on SIFT we saw that pre-filter
 ran 5,809 queries per second on near 0.1\% filters but 17,642 on random 0.1\% filters, although both compute
 exactly 1,000 distances per query. We checked which vectors each workload reads. The random filter $u\le t$
 matches the \emph{same} 1,000 vectors for every query. The far filters reuse a few regions: 7,000 different
@@ -443,23 +424,13 @@ the first 50 queries. So for random filters the vectors stay in the CPU cache. T
 only the step that copies the 1,000 matching vectors before the distances are computed: 0.055\,ms per query
 for random and 0.158\,ms for near filters. This difference (0.10\,ms) explains most of the gap between the
 two recorded times (0.057 and 0.172\,ms). It only matters at tiny selectivities, where every planner picks
-pre-filter anyway, so no conclusion changes. (2)~\emph{Machine speed.} When we re-timed some settings, the
-first runs of Deep, GloVe and YFCC were 1.6--1.9$\times$ slower than the new runs for the same searches (same
-distance counts), probably because of the laptop's power settings. We re-ran SIFT, Deep, GloVe and YFCC; a
-second re-timing check then agreed within 0.99--1.05$\times$ on all five datasets. (3)~\emph{Train/test
-split.} Our first split used each query's position in its workload. Real-label workloads skip some queries,
-so on YFCC and YouTube-8M about 40\% of test rows reused a training query vector. We now split by query id;
-this changed the results by less than 1\%.
+pre-filter anyway, so no conclusion changes.
 
 \textbf{Strengths and limitations.} The design is simple and cheap: 1.6--5.0\% extra index memory and an
 estimate of about 0.04\,ms, and every decision can be read in the table. Its limits: the estimator's assumptions
 (independent AND clauses, even spread inside a bin) do not always hold, and on real YouTube-8M filters
-10\% of the local estimates are more than 15\% off; a table that must be filled on the machine and data it runs on, or
-calibrated; one thread and one million vectors per dataset; matching ids given for free; and a mean-recall
-target that lets 7--9\% of single queries fall below 0.9. Filling the table with a stricter rule (90\% of
-training queries reach 0.9) raises that share to 96.1--97.6\% at a small cost (e.g.\ SIFT 1.16 to
-1.20\,ms; Table~\ref{tab:share} in the appendix). We chose that rule after seeing the results, so we report
-it only as analysis.
+10\% of the local estimates are more than 15\% off; a table that must be filled on the machine and data it runs on; one thread and one million vectors per dataset; matching ids given for free; and a mean-recall
+target that lets 7--9\% of single queries fall below 0.9.
 
 \textbf{Lessons.}
 \emph{(1) Where the matches are matters, not only how many.} At the same 10\% selectivity HNSW recall went
@@ -468,11 +439,9 @@ from 1.0 to 0.0 in our first test, and on all five datasets three of the five me
 \emph{(2) The planner needs the class, not the exact number.} A coarse estimate over 10 clusters gets the
 class right for 98.8--100\% of queries, and our planner is within 3\% of the best-per-workload reference.
 \emph{(3) A table is only as good as the queries that filled it.} The class was right on the real GloVe
-1\% filters, yet recall fell to 0.817; and a table moved to 1024-dimensional data lost recall until 20
-queries calibrated it.
-\emph{(4) Fair timing needs care.} The CPU cache (3$\times$ for the same work) and machine speed (up to
-1.9$\times$) each changed our numbers more than some of the effects we measure. In both cases the distance counts
-stayed the same while the times changed, so comparing counts with times was our main check.
+1\% filters, yet recall fell to 0.817 because the table was filled with generated filters only.
+\emph{(4) Fair timing needs care.} The CPU cache made the same work 3$\times$ faster. Comparing distance
+counts with times was our main check for such effects.
 
 % ---------------------------------------------------------------------------------------------------
 \section{Contribution Table}
@@ -491,7 +460,7 @@ Both members contributed equally to the project. Table~\ref{tab:contrib} lists t
                      estimator, planner and benchmark
                    & first version of the index, planner, estimator test and benchmark;
                      first unit tests \\
-    Experiments    & full runs on all 5 datasets, real labels, transfer, nlist
+    Experiments    & full runs on all 5 datasets and real labels
                    & first benchmarks on 3 datasets \\
     Testing and review & reviewed and extended the tests; code review & built the first test cases \\
     Analysis, figures & figures and tables; analysis & analysis \\
@@ -509,67 +478,5 @@ rebuild the result figures and tables from them, and how to re-run all experimen
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
-
-\clearpage
-% ---------------------------------------------------------------------------------------------------
-\appendix
-\section{Supplementary Tables}
-
-\begin{table}[!h]
-  \caption{Build cost (16 threads) and size. ``Extra'' = summaries plus cache, as a share of the plain IVF
-  index. Peak = peak memory of the whole benchmark run.}
-  \label{tab:build}
-  \small
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{lrrrrrr}
-    \toprule
-    Dataset & HNSW (s) & IVF + summ. (s) & Summ. (MB) & Cache (MB) & Extra & Peak (MB) \\
-    \midrule
-    SIFT       & 102.8  & 5.3  & 4.5  & 4.0  & 1.6\% & 1747 \\
-    Deep       & 101.0  & 5.7  & 4.5  & 4.0  & 2.2\% & 1423 \\
-    GloVe      & 217.4  & 6.0  & 5.0  & 4.0  & 1.9\% & 1686 \\
-    YFCC       & 139.6  & 7.2  & 35.1 & 4.0  & 5.0\% & 2718 \\
-    YouTube-8M & 1368.2 & 20.4 & 20.0 & 50.3 & 1.7\% & 9363 \\
-    \bottomrule
-  \end{tabular}}
-\end{table}
-
-\begin{table}[!h]
-  \caption{Filling the table with the mean-recall rule (used everywhere above) or the share rule (a setting
-  qualifies only if at least 90\% of the cell's training queries reach 0.9). Test queries: mean ms,
-  mean recall, share of queries reaching 0.9.}
-  \label{tab:share}
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{lrrr}
-    \toprule
-    Dataset & Mean rule & Share rule (0.9) & Global-only, share rule \\
-    \midrule
-    SIFT       & 1.16, .972, .931  & 1.20, .988, .976  & 3.96, .998, .996 \\
-    Deep       & 1.63, .968, .926  & 1.70, .989, .976  & 5.13, .998, .996 \\
-    GloVe      & 2.49, .964, .920  & 2.54, .980, .961  & 4.63, .994, .982 \\
-    YFCC       & 2.47, .962, .921  & 2.53, .982, .964  & 8.02, .999, .999 \\
-    YouTube-8M & 9.47, .958, .909  & 13.63, .982, .969 & 25.66, .993, .989 \\
-    \bottomrule
-  \end{tabular}}
-\end{table}
-
-\begin{table}[!h]
-  \caption{Sensitivity to nlist (estimate over 10 clusters). Mean ms per query on test queries. This is a
-  separate run from the main tables, so the nlist $=1000$ rows differ slightly from Table~\ref{tab:main}.}
-  \label{tab:nlist}
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{lrrrrr}
-    \toprule
-    Dataset, nlist & Build (s) & Summ. (MB) & Est. (ms) & Global-only & Ours \\
-    \midrule
-    SIFT, 256    & 1.3  & 1.2  & 0.032 & 2.15 & 1.04 \\
-    SIFT, 1000   & 6.0  & 4.5  & 0.040 & 1.74 & 1.12 \\
-    SIFT, 4096   & 20.9 & 18.5 & 0.166 & 1.74 & 1.29 \\
-    GloVe, 256   & 1.6  & 1.3  & 0.032 & 4.70 & 2.57 \\
-    GloVe, 1000  & 6.1  & 5.1  & 0.036 & 4.60 & 2.48 \\
-    GloVe, 4096  & 20.5 & 20.7 & 0.067 & 2.50 & 1.76 \\
-    \bottomrule
-  \end{tabular}}
-\end{table}
 
 \end{document}
