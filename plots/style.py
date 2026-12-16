@@ -54,7 +54,7 @@ plt.rcParams.update({
     "ytick.labelsize": 8, "axes.edgecolor": AXIS, "axes.labelcolor": INK_2, "xtick.color": INK_2,
     "ytick.color": INK_2, "text.color": INK, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6,
     "axes.axisbelow": True, "axes.spines.top": False, "axes.spines.right": False, "lines.linewidth": 1.6,
-    "lines.markersize": 4.5, "legend.frameon": False, "font.family": "DejaVu Sans",
+    "lines.markersize": 4.5, "legend.frameon": False, "font.family": ["Calibri", "DejaVu Sans"],
     "pdf.fonttype": 42,  # real fonts in the PDF (the ACM template asks for embedded TrueType/Type 1 fonts)
 })
 

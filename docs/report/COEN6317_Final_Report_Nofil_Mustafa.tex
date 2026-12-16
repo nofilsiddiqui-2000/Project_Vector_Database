@@ -1,7 +1,7 @@
 % COEN 6317 final project report (ACM sigconf, at most 6 pages + references, no appendix).
 % Every number in this file comes from results/tables/*.txt, results/reports/*.txt or the recorded runs in
 % results/bench/ (read with planner/evaluate.py). No number is typed from memory.
-% Compile: sh compile.sh (see there), or upload the folder to Overleaf and set this file as the main document.
+% Compile with LuaLaTeX (for the Arial font): sh compile.sh (see there).
 \documentclass[sigconf,nonacm]{acmart}
 \settopmatter{printfolios=true}
 \usepackage{booktabs}
@@ -10,6 +10,11 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Font: Calibri for all text (body, headings, captions, code names). Needs LuaLaTeX and an installed Calibri.
+\usepackage{fontspec}
+\setmainfont{Calibri}
+\setsansfont{Calibri}
+\setmonofont{Calibri}
 
 \newcommand{\ours}{local-aware planner}
 \newcommand{\gonly}{global-only planner}
@@ -138,7 +143,7 @@ share of all vectors that pass. It comes from whole-database counts. The \emph{l
 the estimated share of matches among the vectors of the 10 clusters nearest to $q$, from their summaries.
 The ratio $r=\ell/g$ tells where the matches are: $r<0.3$ is \emph{far}, $0.3\le r<1.4$ is \emph{random}
 and $r\ge1.4$ is \emph{near}. For example, for SIFT test query 1 with a near 10\% filter, $g=0.100$ and
-$\ell=0.909$ (the exact local share is 0.910), so $r=9.09$ and the query is near. With its far 10\% filter,
+$\ell=0.908$ (the exact local share is 0.909), so $r=9.09$ and the query is near. With its far 10\% filter,
 $\ell=0$ and $r=0$. The cut-offs 0.3 and 1.4 are fixed in the code and are the same for all datasets; we did
 not try other values. The recorded runs show why they separate the cases: the median ratio is 0.00--0.11 for far
 filters and 0.99--1.02 for random filters on all datasets, and for near filters it is 1.89--2.00 at 50\%
@@ -215,8 +220,8 @@ YouTube-8M: one of the query video's own classes, or two of them with AND (2 wor
 Each workload has 400 queries with exact top-100 ground truth: 83 workloads and 33,200 queries in total. Every
 query was run with all 33 settings.
 
-\textbf{Measurement.} We report recall@10 against the exact filtered top-10, always next to the time. Every
-search runs on one CPU thread. Each setting runs over the whole list of 400 queries, after 5 untimed warm-up
+\textbf{Measurement.} We report recall@10 against the exact filtered top-10, always next to the time. All runs
+used one laptop (AMD CPU with 8 cores, 16\,GB RAM, Windows 11). Every search runs on one CPU thread. Each setting runs over the whole list of 400 queries, after 5 untimed warm-up
 queries. The list is run 3 times and we keep the median time of each query. The ids of the matching vectors
 are given to every method for free (a real system would get them from an attribute index). A planner's time
 always includes its estimator. HNSW uses $M=32$ and efConstruction $=200$. On YouTube-8M we used $M=64$ and
@@ -390,7 +395,7 @@ step is used, the estimate gives the same near/random/far class as the exact val
 generated-filter queries, and for 99.3\% (GloVe), 100\% (YFCC) and 98.8\% (YouTube-8M) of real-filter
 queries. The generated near and far filters are made of whole regions, which suits cluster summaries, so the
 real-label rows are the harder test. The median cost of the local step is 0.04\,ms (99th percentile
-0.07\,ms) at 96--192 dimensions and 0.16\,ms (0.35\,ms) on YouTube-8M, where the query is compared with
+0.07--0.08\,ms) at 96--192 dimensions and 0.16\,ms (0.35\,ms) on YouTube-8M, where the query is compared with
 1000 centroids of 1024 dimensions.
 
 % ---------------------------------------------------------------------------------------------------
@@ -421,16 +426,18 @@ exactly 1,000 distances per query. We checked which vectors each workload reads.
 matches the \emph{same} 1,000 vectors for every query. The far filters reuse a few regions: 7,000 different
 vectors over the first 50 queries. The near filters change with every query: 48,428 different vectors over
 the first 50 queries. So for random filters the vectors stay in the CPU cache. To confirm it, we later timed
-only the step that copies the 1,000 matching vectors before the distances are computed: 0.055\,ms per query
-for random and 0.158\,ms for near filters. This difference (0.10\,ms) explains most of the gap between the
-two recorded times (0.057 and 0.172\,ms). It only matters at tiny selectivities, where every planner picks
+only the step that copies the 1,000 matching vectors before the distances are computed. For near filters
+it took about 0.1\,ms longer per query than for random filters (0.10 and 0.11\,ms in two separate
+re-timings). This explains most of the gap between the two recorded times (0.057 and 0.172\,ms). It only matters at tiny selectivities, where every planner picks
 pre-filter anyway, so no conclusion changes.
 
-\textbf{Strengths and limitations.} The design is simple and cheap: 1.6--5.0\% extra index memory and an
-estimate of about 0.04\,ms, and every decision can be read in the table. Its limits: the estimator's assumptions
-(independent AND clauses, even spread inside a bin) do not always hold, and on real YouTube-8M filters
-10\% of the local estimates are more than 15\% off; a table that must be filled on the machine and data it runs on; one thread and one million vectors per dataset; matching ids given for free; and a mean-recall
-target that lets 7--9\% of single queries fall below 0.9.
+\textbf{Strengths and limitations.} The design is simple and cheap. It needs only 1.6--5.0\% extra index memory and an
+estimate of about 0.04\,ms, and every decision can be read in the table. It also has limits. The
+estimator assumes that AND clauses are independent and that values are spread evenly inside a bin; this is
+not always true, and on the real YouTube-8M filters 10\% of the local estimates are more than 15\% off. The
+table must be filled on the machine and data it runs on. We used one thread and one million vectors per
+dataset, and gave every method the matching ids for free. Finally, the target is a mean, so 7--9\% of single
+queries fall below 0.9.
 
 \textbf{Lessons.}
 \emph{(1) Where the matches are matters, not only how many.} At the same 10\% selectivity HNSW recall went
